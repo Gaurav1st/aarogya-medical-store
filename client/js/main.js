@@ -3,21 +3,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const submitBtn = document.getElementById('submitBtn');
     const feedback = document.getElementById('formFeedback');
 
-    // 1. Set the 'Preferred Date' picker so users cannot select yesterday
     const dateInput = document.getElementById('date');
     const today = new Date().toISOString().split('T')[0];
     dateInput.setAttribute('min', today);
 
-    // 2. Listen to Form Submission
     form.addEventListener('submit', async (e) => {
-        e.preventDefault(); // Stop page from refreshing!
+        e.preventDefault();
 
-        // Put UI into "Loading" state
         submitBtn.disabled = true;
         submitBtn.innerText = "Securing your slot...";
         feedback.innerText = "";
 
-        // Gather data
         const formData = new FormData(form);
         const payload = {
             patientName: formData.get('patientName'),
@@ -29,12 +25,8 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         try {
-            /* ARCHITECT NOTE: 
-               Right now we point to localhost:5000. 
-               When we deploy to Render in Step 5, we will change this string to:
-               "https://your-live-backend.onrender.com/api/appointments"
-            */
-            const response = await fetch('http://localhost:5000/api/appointments', {
+            // Live URL ab yahan hai:
+            const response = await fetch('https://aarogya-backend-j3kp.onrender.com/api/appointments', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
@@ -43,7 +35,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await response.json();
 
             if (response.ok) {
-                // Success! Save booking ID to local storage just in case, then redirect
                 localStorage.setItem('lastBookingName', payload.patientName);
                 window.location.href = 'thankyou.html';
             } else {
@@ -53,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             console.error("Booking Error:", error);
             feedback.style.color = "var(--error)";
-            feedback.innerText = "⚠️ Could not connect to clinic server. Is the backend running?";
+            feedback.innerText = "⚠️ Could not connect to clinic server.";
             submitBtn.disabled = false;
             submitBtn.innerText = "Confirm Appointment";
         }
