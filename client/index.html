@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aarogya Medical Store & Clinic | Book Appointment</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Google Fonts for clean medical typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <header class="navbar">
+        <div class="container nav-content">
+            <div class="logo">
+                <span class="cross-icon">✚</span>
+                <span class="brand-name">Aarogya<span class="highlight">Care</span></span>
+            </div>
+            <nav class="nav-links">
+                <a href="#about">About Us</a>
+                <a href="#services">Services</a>
+                <a href="#book" class="btn-secondary">Book Slot</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- HERO SECTION -->
+    <section class="hero">
+        <div class="container hero-grid">
+            <div class="hero-text">
+                <span class="badge">🟢 Verified Pharma & Clinic</span>
+                <h1>Skip the Waiting Room. <br>Book Your Doctor Online.</h1>
+                <p>Official consultation booking portal for Aarogya Medical Store. Select your preferred slot, consult our certified practitioners, and get your prescriptions filled instantly.</p>
+                <div class="hero-stats">
+                    <div><strong>15+</strong><span>Years Serving</span></div>
+                    <div><strong>100%</strong><span>Certified Docs</span></div>
+                    <div><strong>10 mins</strong><span>Avg. Wait Time</span></div>
+                </div>
+            </div>
+
+            <!-- THE CORE APPOINTMENT FORM -->
+            <div class="form-card" id="book">
+                <h3>Schedule a Consultation</h3>
+                <p class="form-subtitle">Fill this out; our desk will confirm via SMS.</p>
+
+                <form id="appointmentForm">
+                    <div class="input-group">
+                        <label for="patientName">Patient Full Name *</label>
+                        <input type="text" id="patientName" name="patientName" placeholder="e.g. Ramesh Sharma" required>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="phone">Phone Number (WhatsApp active) *</label>
+                        <input type="tel" id="phone" name="phone" placeholder="9876543210" pattern="[0-9]{10}" required>
+                    </div>
+
+                    <div class="row-2">
+                        <div class="input-group">
+                            <label for="date">Preferred Date *</label>
+                            <input type="date" id="date" name="date" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="timeSlot">Time Slot *</label>
+                            <select id="timeSlot" name="timeSlot" required>
+                                <option value="" disabled selected>Select Slot</option>
+                                <option value="Morning (09:00 AM - 12:00 PM)">Morning (09 AM - 12 PM)</option>
+                                <option value="Afternoon (02:00 PM - 05:00 PM)">Afternoon (02 PM - 05 PM)</option>
+                                <option value="Evening (06:00 PM - 09:00 PM)">Evening (06 PM - 09 PM)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="doctor">Select Specialist *</label>
+                        <select id="doctor" name="doctor" required>
+                            <option value="General Physician (Dr. A. Verma)">General Physician (Dr. A. Verma)</option>
+                            <option value="Pediatrician / Child Care">Pediatrician (Child Care)</option>
+                            <option value="Orthopedic / Bone Specialist">Orthopedic Specialist</option>
+                        </select>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="symptoms">Briefly describe your problem</label>
+                        <textarea id="symptoms" name="symptoms" rows="2" placeholder="e.g., High fever since 2 days, mild cough"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-primary" id="submitBtn">Confirm Appointment</button>
+                    <div id="formFeedback" class="feedback-msg"></div>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <p>&copy; 2026 Aarogya Medical Store. System engineered for seamless healthcare.</p>
+    </footer>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
