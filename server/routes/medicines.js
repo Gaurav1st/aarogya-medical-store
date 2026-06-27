@@ -2,22 +2,9 @@ const express = require("express");
 const router = express.Router();
 
 const Medicine = require("../models/Medicine");
+const handleError = require("../config/errors");
 
 const EXPIRY_WARNING_DAYS = Medicine.EXPIRY_WARNING_DAYS;
-
-function handleError(res, error) {
-  if (error.name === "ValidationError" || error.name === "CastError") {
-    return res.status(400).json({
-      success: false,
-      message: error.message,
-    });
-  }
-
-  return res.status(500).json({
-    success: false,
-    message: error.message,
-  });
-}
 
 function buildMedicinePayload(body) {
   const quantity = Number(body.quantity);

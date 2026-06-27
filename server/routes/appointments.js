@@ -3,19 +3,16 @@ const router = express.Router();
 
 const Appointment = require("../models/Appointment");
 const Patient = require("../models/Patient");
+const handleError = require("../config/errors");
 
-function handleError(res, error) {
-  if (error.name === "ValidationError" || error.name === "CastError") {
-    return res.status(400).json({
-      success: false,
-      message: error.message,
-    });
-  }
-
-  return res.status(500).json({
-    success: false,
-    message: error.message,
-  });
+function validateAppointment(body) {
+  if (!body.patientName?.trim()) return "Patient name is required";
+  if (!body.phone?.trim()) return "Phone number is required";
+  if (!/^\d{10}$/.test(body.phone.trim())) return "Phone must be exactly 10 digits";
+  if (!body.date) return "Date is required";
+  if (!body.timeSlot) return "Time slot is required";
+  if (!body.doctor) return "Doctor selection is required";
+  return null;
 }
 
 async function upsertOnlinePatient(appointmentData) {
@@ -90,8 +87,16 @@ router.get("/", async (req, res) => {
 // ADD Appointment
 router.post("/", async (req, res) => {
   try {
-    const appointment = await Appointment.create(req.body);
+    const validationError = validateAppointment(req.body);
+    if (validationError) {
+      return res.status(400).json({
+        success: false,
+        message: validationError,
+      });
+    }
+
     await upsertOnlinePatient(req.body);
+    const appointment = await Appointment.create(req.body);
 
     res.status(201).json({
       success: true,
@@ -109,7 +114,21 @@ router.put("/:id", async (req, res) => {
     const update = {};
 
     if (req.body.status) {
+      const allowed = ["Pending", "Confirmed", "Completed", "Cancelled"];
+      if (!allowed.includes(req.body.status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid appointment status",
+        });
+      }
       update.status = req.body.status;
+    }
+
+    if (!Object.keys(update).length) {
+      return res.status(400).json({
+        success: false,
+        message: "No valid fields to update",
+      });
     }
 
     const appointment = await Appointment.findByIdAndUpdate(req.params.id, update, {
