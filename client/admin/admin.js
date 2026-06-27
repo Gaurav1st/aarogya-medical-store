@@ -1,55 +1,580 @@
-const API_URL = 'https://aarogya-backend-j3kp.onrender.com/api/appointments';
+const API_BASE =
+  window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+    ? "http://localhost:5000/api"
+    : "https://aarogya-backend-j3kp.onrender.com/api";
+
+let appointmentsCache = [];
+let medicinesCache = [];
+let patientsCache = [];
+let activePatientType = "";
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function statusClass(status) {
+  return `status-${String(status).toLowerCase().replace(/\s+/g, "-")}`;
+}
+
+function formatDate(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return escapeHtml(value);
+  return date.toLocaleDateString("en-IN");
+}
+
+function showToast(message, type = "success") {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.className = `toast ${type}`;
+  toast.style.display = "block";
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => {
+    toast.style.display = "none";
+  }, 2800);
+}
+
+function openModal(id) {
+  document.getElementById(id).style.display = "flex";
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = "none";
+}
+
+function showSection(section, clickedLink) {
+  document.querySelectorAll(".dashboard-section").forEach((el) => {
+    el.style.display = "none";
+  });
+  document.getElementById(`${section}Section`).style.display = "block";
+
+  document.querySelectorAll(".nav-link[data-section]").forEach((link) => {
+    link.classList.remove("active");
+  });
+
+  if (clickedLink) {
+    clickedLink.classList.add("active");
+  }
+
+  if (section === "appointments") fetchAppointments();
+  if (section === "medicine") fetchMedicine();
+  if (section === "patients") fetchPatients();
+
+  closeSidebar();
+}
+
+function closeSidebar() {
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("sidebarOverlay").classList.remove("open");
+}
+
+async function apiRequest(url, options = {}) {
+  const response = await fetch(url, options);
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok || data.success === false) {
+    throw new Error(data.message || "Request failed");
+  }
+
+  return data;
+}
+
+function buildQuery(params) {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) query.append(key, value);
+  });
+  const queryString = query.toString();
+  return queryString ? `?${queryString}` : "";
+}
 
 async function fetchAppointments() {
-    try {
-        const response = await fetch(API_URL);
-        const result = await response.json();
-        if (result.success) {
-            renderTable(result.data);
-            updateStats(result.data);
+  try {
+    const search = document.getElementById("appointmentSearch").value.trim();
+    const status = document.getElementById("appointmentFilter").value;
+    const result = await apiRequest(
+      `${API_BASE}/appointments${buildQuery({ search, status })}`
+    );
+
+    appointmentsCache = result.data || [];
+    renderAppointmentsTable(appointmentsCache);
+    updateAppointmentStats(appointmentsCache);
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
+function updateAppointmentStats(appointments) {
+  document.getElementById("totalCount").textContent = appointments.length;
+  document.getElementById("pendingCount").textContent = appointments.filter(
+    (item) => item.status === "Pending"
+  ).length;
+  document.getElementById("confirmedCount").textContent = appointments.filter(
+    (item) => item.status === "Confirmed"
+  ).length;
+  document.getElementById("completedCount").textContent = appointments.filter(
+    (item) => item.status === "Completed"
+  ).length;
+  document.getElementById("cancelledCount").textContent = appointments.filter(
+    (item) => item.status === "Cancelled"
+  ).length;
+}
+
+function renderAppointmentsTable(appointments) {
+  const tableBody = document.getElementById("tableBody");
+  const emptyState = document.getElementById("appointmentsEmpty");
+  tableBody.innerHTML = "";
+
+  if (!appointments.length) {
+    emptyState.style.display = "block";
+    return;
+  }
+
+  emptyState.style.display = "none";
+
+  appointments.forEach((app) => {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td><strong>${escapeHtml(app.patientName)}</strong></td>
+      <td>${escapeHtml(app.phone)}</td>
+      <td>${escapeHtml(app.date)}<br><small>${escapeHtml(app.timeSlot)}</small></td>
+      <td>${escapeHtml(app.doctor)}</td>
+      <td>${escapeHtml(app.symptoms || "-")}</td>
+      <td><span class="status-badge ${statusClass(app.status)}">${escapeHtml(app.status)}</span></td>
+      <td>
+        ${
+          app.status === "Pending"
+            ? `<button class="btn-action btn-confirm" data-action="confirm-appointment" data-id="${app._id}">Confirm</button>`
+            : ""
         }
-    } catch (error) {
-        console.error("Fetch Error:", error);
-    }
+        ${
+          app.status !== "Cancelled"
+            ? `<button class="btn-action btn-delete" data-action="cancel-appointment" data-id="${app._id}">Cancel</button>`
+            : ""
+        }
+        <button class="btn-action btn-delete" data-action="delete-appointment" data-id="${app._id}">Delete</button>
+      </td>
+    `;
+    tableBody.appendChild(row);
+  });
 }
 
-function renderTable(appointments) {
-    const tableBody = document.getElementById('tableBody');
-    tableBody.innerHTML = ''; 
-    appointments.forEach(app => {
-        const row = `<tr>
-            <td><strong>${app.patientName}</strong></td>
-            <td>${app.phone}</td>
-            <td>${app.date}<br><small>${app.timeSlot}</small></td>
-            <td>${app.doctor}</td>
-            <td><span class="status-badge">${app.status}</span></td>
-            <td>
-                ${app.status === 'Pending' ? `<button class="btn-confirm" onclick="updateStatus('${app._id}', 'Confirmed')">Confirm</button>` : ''}
-                <button class="btn-delete" onclick="deleteBooking('${app._id}')">Delete</button>
-            </td>
-        </tr>`;
-        tableBody.innerHTML += row;
+async function updateAppointmentStatus(id, newStatus) {
+  await apiRequest(`${API_BASE}/appointments/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status: newStatus }),
+  });
+  showToast(`Appointment ${newStatus.toLowerCase()}`);
+  fetchAppointments();
+}
+
+async function deleteAppointment(id) {
+  if (!confirm("Delete this appointment permanently?")) return;
+  await apiRequest(`${API_BASE}/appointments/${id}`, { method: "DELETE" });
+  showToast("Appointment deleted");
+  fetchAppointments();
+}
+
+async function fetchMedicine() {
+  try {
+    const search = document.getElementById("medicineSearch").value.trim();
+    const status = document.getElementById("medicineFilter").value;
+    const result = await apiRequest(
+      `${API_BASE}/medicines${buildQuery({ search, status })}`
+    );
+
+    medicinesCache = result.data || [];
+    renderMedicineTable(medicinesCache);
+    updateMedicineStats(medicinesCache);
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
+function updateMedicineStats(medicines) {
+  document.getElementById("medTotalCount").textContent = medicines.length;
+  document.getElementById("medLowCount").textContent = medicines.filter(
+    (item) => item.isLowStock
+  ).length;
+  document.getElementById("medExpiryCount").textContent = medicines.filter(
+    (item) => item.isExpiringSoon
+  ).length;
+  document.getElementById("medOutCount").textContent = medicines.filter(
+    (item) => item.isOutOfStock
+  ).length;
+}
+
+function renderMedicineTable(medicines) {
+  const body = document.getElementById("medicineBody");
+  const emptyState = document.getElementById("medicineEmpty");
+  body.innerHTML = "";
+
+  if (!medicines.length) {
+    emptyState.style.display = "block";
+    return;
+  }
+
+  emptyState.style.display = "none";
+
+  medicines.forEach((med) => {
+    const warnings = [];
+    if (med.isOutOfStock) warnings.push('<span class="warning-tag status-out-of-stock">Out of Stock</span>');
+    else if (med.isLowStock) warnings.push('<span class="warning-tag status-low-stock">Low Stock</span>');
+    if (med.isExpired) warnings.push('<span class="warning-tag status-expired">Expired</span>');
+    else if (med.isExpiringSoon) warnings.push('<span class="warning-tag status-expiring">Expiring Soon</span>');
+
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td><strong>${escapeHtml(med.name)}</strong></td>
+      <td>${escapeHtml(med.company || "-")}</td>
+      <td>${escapeHtml(med.category || "-")}</td>
+      <td>${escapeHtml(med.batchNumber || "-")}</td>
+      <td>${escapeHtml(med.quantity)}</td>
+      <td>₹${escapeHtml(Number(med.price).toFixed(2))}</td>
+      <td>${formatDate(med.expiry)}${warnings.length ? `<br>${warnings.join(" ")}` : ""}</td>
+      <td><span class="status-badge ${statusClass(med.status)}">${escapeHtml(med.status)}</span></td>
+      <td>
+        <button class="btn-action btn-edit" data-action="edit-medicine" data-id="${med._id}">Edit</button>
+        <button class="btn-action btn-delete" data-action="delete-medicine" data-id="${med._id}">Delete</button>
+      </td>
+    `;
+    body.appendChild(row);
+  });
+}
+
+function resetMedicineForm() {
+  document.getElementById("medicineForm").reset();
+  document.getElementById("medId").value = "";
+  document.getElementById("medicineModalTitle").textContent = "Add Medicine";
+}
+
+function openMedicineModal(medicine = null) {
+  resetMedicineForm();
+  if (medicine) {
+    document.getElementById("medicineModalTitle").textContent = "Edit Medicine";
+    document.getElementById("medId").value = medicine._id;
+    document.getElementById("medName").value = medicine.name;
+    document.getElementById("medCompany").value = medicine.company || "";
+    document.getElementById("medCategory").value = medicine.category || "";
+    document.getElementById("medBatch").value = medicine.batchNumber || "";
+    document.getElementById("medQty").value = medicine.quantity;
+    document.getElementById("medPrice").value = medicine.price;
+    document.getElementById("medExpiry").value = new Date(medicine.expiry)
+      .toISOString()
+      .split("T")[0];
+    document.getElementById("medDescription").value = medicine.description || "";
+  }
+  openModal("medicineModal");
+}
+
+async function saveMedicine(event) {
+  event.preventDefault();
+
+  const payload = {
+    name: document.getElementById("medName").value.trim(),
+    company: document.getElementById("medCompany").value.trim(),
+    category: document.getElementById("medCategory").value.trim(),
+    batchNumber: document.getElementById("medBatch").value.trim(),
+    quantity: Number(document.getElementById("medQty").value),
+    price: Number(document.getElementById("medPrice").value),
+    expiry: document.getElementById("medExpiry").value,
+    description: document.getElementById("medDescription").value.trim(),
+  };
+
+  const medicineId = document.getElementById("medId").value;
+  const url = medicineId ? `${API_BASE}/medicines/${medicineId}` : `${API_BASE}/medicines`;
+  const method = medicineId ? "PUT" : "POST";
+
+  try {
+    await apiRequest(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
     });
+    closeModal("medicineModal");
+    showToast(medicineId ? "Medicine updated" : "Medicine added");
+    fetchMedicine();
+  } catch (error) {
+    showToast(error.message, "error");
+  }
 }
 
-async function updateStatus(id, newStatus) {
-    try {
-        const res = await fetch(`${API_URL}/${id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: newStatus })
-        });
-        if(res.ok) { location.reload(); }
-    } catch(err) { console.error(err); }
+async function deleteMedicine(id) {
+  if (!confirm("Delete this medicine from inventory?")) return;
+  try {
+    await apiRequest(`${API_BASE}/medicines/${id}`, { method: "DELETE" });
+    showToast("Medicine deleted");
+    fetchMedicine();
+  } catch (error) {
+    showToast(error.message, "error");
+  }
 }
 
-async function deleteBooking(id) {
-    if(confirm("Are you sure?")) {
-        try {
-            const res = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
-            if(res.ok) { location.reload(); }
-        } catch(err) { console.error(err); }
+async function fetchPatients() {
+  try {
+    const search = document.getElementById("patientSearch").value.trim();
+    const result = await apiRequest(
+      `${API_BASE}/patients${buildQuery({ search, type: activePatientType })}`
+    );
+
+    patientsCache = result.data || [];
+    renderPatientsTable(patientsCache);
+
+    if (activePatientType) {
+      const allResult = await apiRequest(
+        `${API_BASE}/patients${buildQuery({ search })}`
+      );
+      updatePatientStats(allResult.data || []);
+    } else {
+      updatePatientStats(patientsCache);
     }
+  } catch (error) {
+    showToast(error.message, "error");
+  }
 }
 
-fetchAppointments();
+function updatePatientStats(patients) {
+  document.getElementById("patTotalCount").textContent = patients.length;
+  document.getElementById("patOnlineCount").textContent = patients.filter(
+    (item) => item.patientType === "Online"
+  ).length;
+  document.getElementById("patWalkinCount").textContent = patients.filter(
+    (item) => item.patientType === "Walk-in"
+  ).length;
+}
+
+function renderPatientsTable(patients) {
+  const body = document.getElementById("patientsBody");
+  const emptyState = document.getElementById("patientsEmpty");
+  body.innerHTML = "";
+
+  if (!patients.length) {
+    emptyState.style.display = "block";
+    return;
+  }
+
+  emptyState.style.display = "none";
+
+  patients.forEach((patient) => {
+    const typeClass = patient.patientType === "Online" ? "status-online" : "status-walkin";
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td><strong>${escapeHtml(patient.name)}</strong></td>
+      <td>${escapeHtml(patient.phone)}</td>
+      <td><span class="status-badge ${typeClass}">${escapeHtml(patient.patientType)}</span></td>
+      <td>${escapeHtml(patient.doctor || "-")}</td>
+      <td>${escapeHtml(patient.lastVisit || "-")}</td>
+      <td>${escapeHtml(patient.notes || "-")}</td>
+      <td>
+        <button class="btn-action btn-history" data-action="view-history" data-id="${patient._id}">History</button>
+        ${
+          patient.patientType === "Walk-in"
+            ? `<button class="btn-action btn-edit" data-action="edit-patient" data-id="${patient._id}">Edit</button>
+               <button class="btn-action btn-delete" data-action="delete-patient" data-id="${patient._id}">Delete</button>`
+            : ""
+        }
+      </td>
+    `;
+    body.appendChild(row);
+  });
+}
+
+function resetPatientForm() {
+  document.getElementById("patientForm").reset();
+  document.getElementById("patId").value = "";
+  document.getElementById("patLastVisit").value = new Date().toISOString().split("T")[0];
+  document.getElementById("patientModalTitle").textContent = "Add Walk-in Patient";
+}
+
+function openPatientModal(patient = null) {
+  resetPatientForm();
+  if (patient) {
+    document.getElementById("patientModalTitle").textContent = "Edit Walk-in Patient";
+    document.getElementById("patId").value = patient._id;
+    document.getElementById("patName").value = patient.name;
+    document.getElementById("patPhone").value = patient.phone;
+    document.getElementById("patAge").value = patient.age || "";
+    document.getElementById("patGender").value = patient.gender || "Male";
+    document.getElementById("patDoctor").value = patient.doctor || "";
+    document.getElementById("patLastVisit").value = patient.lastVisit || "";
+    document.getElementById("patDisease").value = patient.disease || "";
+    document.getElementById("patAddress").value = patient.address || "";
+    document.getElementById("patNotes").value = patient.notes || "";
+  }
+  openModal("patientModal");
+}
+
+async function savePatient(event) {
+  event.preventDefault();
+
+  const payload = {
+    name: document.getElementById("patName").value.trim(),
+    phone: document.getElementById("patPhone").value.trim(),
+    age: Number(document.getElementById("patAge").value) || 0,
+    gender: document.getElementById("patGender").value,
+    doctor: document.getElementById("patDoctor").value.trim(),
+    lastVisit: document.getElementById("patLastVisit").value,
+    disease: document.getElementById("patDisease").value.trim(),
+    address: document.getElementById("patAddress").value.trim(),
+    notes: document.getElementById("patNotes").value.trim(),
+  };
+
+  const patientId = document.getElementById("patId").value;
+  const url = patientId ? `${API_BASE}/patients/${patientId}` : `${API_BASE}/patients`;
+  const method = patientId ? "PUT" : "POST";
+
+  try {
+    await apiRequest(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    closeModal("patientModal");
+    showToast(patientId ? "Patient updated" : "Walk-in patient added");
+    fetchPatients();
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
+async function deletePatient(id) {
+  if (!confirm("Delete this walk-in patient record?")) return;
+  try {
+    await apiRequest(`${API_BASE}/patients/${id}`, { method: "DELETE" });
+    showToast("Patient deleted");
+    fetchPatients();
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
+async function viewHistory(id) {
+  try {
+    const result = await apiRequest(`${API_BASE}/patients/${id}`);
+    const patient = result.data;
+    const historyContent = document.getElementById("historyContent");
+    document.getElementById("historyModalTitle").textContent = `${patient.name} — Visit History`;
+
+    if (!patient.history || !patient.history.length) {
+      historyContent.innerHTML = `<p class="empty-state">No visit history recorded yet.</p>`;
+    } else {
+      historyContent.innerHTML = patient.history
+        .map(
+          (entry) => `
+          <div class="history-item">
+            <strong>${escapeHtml(entry.date || "Unknown date")}</strong>
+            <div class="history-meta">Doctor: ${escapeHtml(entry.doctor || "-")}</div>
+            <div class="history-meta">Symptoms: ${escapeHtml(entry.symptoms || "-")}</div>
+            <div class="history-meta">Notes: ${escapeHtml(entry.notes || "-")}</div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    openModal("historyModal");
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
+function debounce(fn, delay = 350) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), delay);
+  };
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll(".nav-link[data-section]").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      showSection(link.dataset.section, link);
+    });
+  });
+
+  document.getElementById("sidebarToggle").addEventListener("click", () => {
+    document.getElementById("sidebar").classList.toggle("open");
+    document.getElementById("sidebarOverlay").classList.toggle("open");
+  });
+
+  document.getElementById("sidebarOverlay").addEventListener("click", closeSidebar);
+
+  document.getElementById("logoutBtn").addEventListener("click", (event) => {
+    event.preventDefault();
+    if (confirm("Logout from admin panel?")) {
+      window.location.href = "../index.html";
+    }
+  });
+
+  document.getElementById("refreshAppointments").addEventListener("click", fetchAppointments);
+  document.getElementById("refreshMedicine").addEventListener("click", fetchMedicine);
+  document.getElementById("refreshPatients").addEventListener("click", fetchPatients);
+
+  document.getElementById("openMedicineModal").addEventListener("click", () => openMedicineModal());
+  document.getElementById("openPatientModal").addEventListener("click", () => openPatientModal());
+
+  document.getElementById("medicineForm").addEventListener("submit", saveMedicine);
+  document.getElementById("patientForm").addEventListener("submit", savePatient);
+
+  document.querySelectorAll("[data-close]").forEach((button) => {
+    button.addEventListener("click", () => closeModal(button.dataset.close));
+  });
+
+  document.getElementById("appointmentSearch").addEventListener(
+    "input",
+    debounce(fetchAppointments)
+  );
+  document.getElementById("appointmentFilter").addEventListener("change", fetchAppointments);
+  document.getElementById("medicineSearch").addEventListener("input", debounce(fetchMedicine));
+  document.getElementById("medicineFilter").addEventListener("change", fetchMedicine);
+  document.getElementById("patientSearch").addEventListener("input", debounce(fetchPatients));
+
+  document.getElementById("patientTypeTabs").addEventListener("click", (event) => {
+    const button = event.target.closest(".tab-btn");
+    if (!button) return;
+    document.querySelectorAll("#patientTypeTabs .tab-btn").forEach((tab) => {
+      tab.classList.remove("active");
+    });
+    button.classList.add("active");
+    activePatientType = button.dataset.type;
+    fetchPatients();
+  });
+
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+
+    const { action, id } = button.dataset;
+
+    try {
+      if (action === "confirm-appointment") await updateAppointmentStatus(id, "Confirmed");
+      if (action === "cancel-appointment") await updateAppointmentStatus(id, "Cancelled");
+      if (action === "delete-appointment") await deleteAppointment(id);
+      if (action === "delete-medicine") await deleteMedicine(id);
+      if (action === "delete-patient") await deletePatient(id);
+      if (action === "view-history") await viewHistory(id);
+
+      if (action === "edit-medicine") {
+        const medicine = medicinesCache.find((item) => item._id === id);
+        if (medicine) openMedicineModal(medicine);
+      }
+
+      if (action === "edit-patient") {
+        const patient = patientsCache.find((item) => item._id === id);
+        if (patient) openPatientModal(patient);
+      }
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  });
+
+  fetchAppointments();
+});
