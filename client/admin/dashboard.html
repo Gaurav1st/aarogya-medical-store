@@ -4,68 +4,321 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel | Aarogya Medical Store</title>
-    <link rel="stylesheet" href="../css/style.css"> <link rel="stylesheet" href="admin.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="admin.css">
 </head>
 <body>
+    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle menu">☰</button>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
     <div class="admin-container">
-        <aside class="sidebar">
-            <div class="logo" style="padding: 20px;">
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
                 <span class="cross-icon">✚</span>
-                <span class="brand-name">Aarogya<span class="highlight">Admin</span></span>
+                <div>
+                    <strong>Aarogya Admin</strong>
+                    <small>Medical Store Panel</small>
+                </div>
             </div>
             <nav class="side-nav">
-                <a href="#" class="active">📅 Appointments</a>
-                <a href="#">📦 Medicine Stock</a>
-                <a href="#">👥 Patients</a>
-                <a href="#" id="logoutBtn" style="margin-top: auto; color: #ef4444;">Logout</a>
+                <a href="#" class="nav-link active" data-section="appointments">📅 Appointments</a>
+                <a href="#" class="nav-link" data-section="medicine">📦 Medicine Stock</a>
+                <a href="#" class="nav-link" data-section="patients">👥 Patients</a>
+                <a href="../index.html" class="nav-link nav-external">🌐 Public Site</a>
+                <a href="#" class="nav-link nav-logout" id="logoutBtn">Logout</a>
             </nav>
         </aside>
 
         <main class="main-content">
-            <header class="top-bar">
-                <h2>Appointment Dashboard</h2>
-                <div class="user-info">Welcome, Store Manager</div>
-            </header>
+            <!-- APPOINTMENTS -->
+            <section id="appointmentsSection" class="dashboard-section">
+                <div class="section-header">
+                    <div>
+                        <h2>Appointment Dashboard</h2>
+                        <p class="section-subtitle">Manage bookings, confirmations, and queue status</p>
+                    </div>
+                    <button class="btn-refresh" id="refreshAppointments">🔄 Refresh</button>
+                </div>
 
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <span class="stat-label">Total Bookings</span>
-                    <h3 id="totalCount">0</h3>
+                <div class="stats-grid stats-grid-5">
+                    <div class="stat-card"><span>Total Bookings</span><h3 id="totalCount">0</h3></div>
+                    <div class="stat-card stat-pending"><span>Pending</span><h3 id="pendingCount">0</h3></div>
+                    <div class="stat-card stat-confirmed"><span>Confirmed</span><h3 id="confirmedCount">0</h3></div>
+                    <div class="stat-card stat-completed"><span>Completed</span><h3 id="completedCount">0</h3></div>
+                    <div class="stat-card stat-cancelled"><span>Cancelled</span><h3 id="cancelledCount">0</h3></div>
                 </div>
-                <div class="stat-card">
-                    <span class="stat-label">Pending</span>
-                    <h3 id="pendingCount" style="color: #f59e0b;">0</h3>
-                </div>
-                <div class="stat-card">
-                    <span class="stat-label">Confirmed</span>
-                    <h3 id="confirmedCount" style="color: #10b981;">0</h3>
-                </div>
-            </div>
 
-            <div class="table-container">
-                <div class="table-header">
-                    <h3>Recent Appointments</h3>
-                    <button class="btn-refresh" onclick="fetchAppointments()">🔄 Refresh Data</button>
+                <div class="toolbar">
+                    <input type="search" id="appointmentSearch" class="search-input" placeholder="Search patient, phone, or doctor...">
+                    <select id="appointmentFilter" class="filter-select">
+                        <option value="">All Status</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Confirmed">Confirmed</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Cancelled">Cancelled</option>
+                    </select>
                 </div>
-                <table id="appointmentsTable">
-                    <thead>
-                        <tr>
-                            <th>Patient</th>
-                            <th>Contact</th>
-                            <th>Date & Slot</th>
-                            <th>Doctor</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tableBody">
-                        </tbody>
-                </table>
-            </div>
+
+                <div class="table-container">
+                    <div class="table-scroll">
+                        <table id="appointmentsTable">
+                            <thead>
+                                <tr>
+                                    <th>Patient</th>
+                                    <th>Contact</th>
+                                    <th>Date &amp; Slot</th>
+                                    <th>Doctor</th>
+                                    <th>Symptoms</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody"></tbody>
+                        </table>
+                    </div>
+                    <p id="appointmentsEmpty" class="empty-state" style="display:none;">No appointments found.</p>
+                </div>
+            </section>
+
+            <!-- MEDICINE -->
+            <section id="medicineSection" class="dashboard-section" style="display:none;">
+                <div class="section-header">
+                    <div>
+                        <h2>Medicine Inventory</h2>
+                        <p class="section-subtitle">Track stock, expiry dates, and pricing</p>
+                    </div>
+                    <div class="header-actions">
+                        <button class="btn-refresh" id="refreshMedicine">🔄 Refresh</button>
+                        <button class="btn-primary-sm" id="openMedicineModal">+ Add Medicine</button>
+                    </div>
+                </div>
+
+                <div class="stats-grid stats-grid-4">
+                    <div class="stat-card"><span>Total Medicines</span><h3 id="medTotalCount">0</h3></div>
+                    <div class="stat-card stat-low"><span>Low Stock</span><h3 id="medLowCount">0</h3></div>
+                    <div class="stat-card stat-expiry"><span>Expiring Soon</span><h3 id="medExpiryCount">0</h3></div>
+                    <div class="stat-card stat-out"><span>Out of Stock</span><h3 id="medOutCount">0</h3></div>
+                </div>
+
+                <div class="toolbar">
+                    <input type="search" id="medicineSearch" class="search-input" placeholder="Search name, company, category, batch...">
+                    <select id="medicineFilter" class="filter-select">
+                        <option value="">All Status</option>
+                        <option value="Available">Available</option>
+                        <option value="Low Stock">Low Stock</option>
+                        <option value="Out of Stock">Out of Stock</option>
+                    </select>
+                </div>
+
+                <div class="table-container">
+                    <div class="table-scroll">
+                        <table id="medicineTable">
+                            <thead>
+                                <tr>
+                                    <th>Medicine</th>
+                                    <th>Company</th>
+                                    <th>Category</th>
+                                    <th>Batch</th>
+                                    <th>Stock</th>
+                                    <th>Price</th>
+                                    <th>Expiry</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="medicineBody"></tbody>
+                        </table>
+                    </div>
+                    <p id="medicineEmpty" class="empty-state" style="display:none;">No medicines found.</p>
+                </div>
+            </section>
+
+            <!-- PATIENTS -->
+            <section id="patientsSection" class="dashboard-section" style="display:none;">
+                <div class="section-header">
+                    <div>
+                        <h2>Patient Records</h2>
+                        <p class="section-subtitle">Online patients from bookings and manual walk-in entries</p>
+                    </div>
+                    <div class="header-actions">
+                        <button class="btn-refresh" id="refreshPatients">🔄 Refresh</button>
+                        <button class="btn-primary-sm" id="openPatientModal">+ Add Walk-in</button>
+                    </div>
+                </div>
+
+                <div class="stats-grid stats-grid-3">
+                    <div class="stat-card"><span>Total Patients</span><h3 id="patTotalCount">0</h3></div>
+                    <div class="stat-card stat-online"><span>Online</span><h3 id="patOnlineCount">0</h3></div>
+                    <div class="stat-card stat-walkin"><span>Walk-in</span><h3 id="patWalkinCount">0</h3></div>
+                </div>
+
+                <div class="toolbar">
+                    <input type="search" id="patientSearch" class="search-input" placeholder="Search name, phone, doctor...">
+                    <div class="tab-group" id="patientTypeTabs">
+                        <button class="tab-btn active" data-type="">All</button>
+                        <button class="tab-btn" data-type="online">Online</button>
+                        <button class="tab-btn" data-type="walkin">Walk-in</button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div class="table-scroll">
+                        <table id="patientsTable">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Phone</th>
+                                    <th>Type</th>
+                                    <th>Doctor</th>
+                                    <th>Last Visit</th>
+                                    <th>Notes</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="patientsBody"></tbody>
+                        </table>
+                    </div>
+                    <p id="patientsEmpty" class="empty-state" style="display:none;">No patients found.</p>
+                </div>
+            </section>
         </main>
     </div>
+
+    <!-- Medicine Modal -->
+    <div id="medicineModal" class="modal" style="display:none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="medicineModalTitle">Add Medicine</h3>
+                <button class="modal-close" data-close="medicineModal">&times;</button>
+            </div>
+            <form id="medicineForm" class="modal-form">
+                <input type="hidden" id="medId">
+                <div class="form-row">
+                    <div class="input-group">
+                        <label for="medName">Medicine Name *</label>
+                        <input type="text" id="medName" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="medCompany">Company</label>
+                        <input type="text" id="medCompany">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="input-group">
+                        <label for="medCategory">Category</label>
+                        <input type="text" id="medCategory">
+                    </div>
+                    <div class="input-group">
+                        <label for="medBatch">Batch Number</label>
+                        <input type="text" id="medBatch">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="input-group">
+                        <label for="medQty">Stock Quantity *</label>
+                        <input type="number" id="medQty" min="0" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="medPrice">Price (₹) *</label>
+                        <input type="number" id="medPrice" min="0" step="0.01" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="input-group">
+                        <label for="medExpiry">Expiry Date *</label>
+                        <input type="date" id="medExpiry" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="medDescription">Description</label>
+                        <input type="text" id="medDescription">
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary-sm" data-close="medicineModal">Cancel</button>
+                    <button type="submit" class="btn-primary-sm">Save Medicine</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Patient Modal -->
+    <div id="patientModal" class="modal" style="display:none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="patientModalTitle">Add Walk-in Patient</h3>
+                <button class="modal-close" data-close="patientModal">&times;</button>
+            </div>
+            <form id="patientForm" class="modal-form">
+                <input type="hidden" id="patId">
+                <div class="form-row">
+                    <div class="input-group">
+                        <label for="patName">Full Name *</label>
+                        <input type="text" id="patName" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="patPhone">Phone *</label>
+                        <input type="tel" id="patPhone" pattern="[0-9]{10}" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="input-group">
+                        <label for="patAge">Age</label>
+                        <input type="number" id="patAge" min="0">
+                    </div>
+                    <div class="input-group">
+                        <label for="patGender">Gender</label>
+                        <select id="patGender">
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="input-group">
+                        <label for="patDoctor">Doctor</label>
+                        <input type="text" id="patDoctor">
+                    </div>
+                    <div class="input-group">
+                        <label for="patLastVisit">Last Visit</label>
+                        <input type="date" id="patLastVisit">
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label for="patDisease">Condition / Disease</label>
+                    <input type="text" id="patDisease">
+                </div>
+                <div class="input-group">
+                    <label for="patAddress">Address</label>
+                    <input type="text" id="patAddress">
+                </div>
+                <div class="input-group">
+                    <label for="patNotes">Notes</label>
+                    <textarea id="patNotes" rows="2"></textarea>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary-sm" data-close="patientModal">Cancel</button>
+                    <button type="submit" class="btn-primary-sm">Save Patient</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- History Modal -->
+    <div id="historyModal" class="modal" style="display:none;">
+        <div class="modal-content modal-wide">
+            <div class="modal-header">
+                <h3 id="historyModalTitle">Patient History</h3>
+                <button class="modal-close" data-close="historyModal">&times;</button>
+            </div>
+            <div id="historyContent" class="history-content"></div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast" style="display:none;"></div>
 
     <script src="admin.js"></script>
 </body>
