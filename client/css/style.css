@@ -167,4 +167,8 @@ body {
 @media (max-width: 768px) {
     .hero-grid { grid-template-columns: 1fr; gap: 30px; }
     .hero-text h1 { font-size: 2.1rem; }
+    .row-2 { grid-template-columns: 1fr; }
+    .hero-stats { flex-wrap: wrap; gap: 16px; }
+    .nav-links a { margin-left: 12px; font-size: 0.85rem; }
+    .logo { font-size: 1.15rem; }
 }
