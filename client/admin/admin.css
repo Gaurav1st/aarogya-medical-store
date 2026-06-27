@@ -250,12 +250,6 @@ td small {
     color: #64748b;
 }
 
-.empty-state {
-    padding: 32px;
-    text-align: center;
-    color: #64748b;
-}
-
 .status-badge {
     display: inline-block;
     padding: 4px 10px;
@@ -326,14 +320,88 @@ td small {
 }
 
 .btn-confirm { background: #10b981; color: #fff; }
+.btn-complete { background: #0369a1; color: #fff; }
+.btn-cancel { background: #f59e0b; color: #fff; }
 .btn-edit { background: #0284c7; color: #fff; }
 .btn-history { background: #6366f1; color: #fff; }
 .btn-delete { background: #ef4444; color: #fff; }
 
 .btn-confirm:hover { background: #059669; }
+.btn-complete:hover { background: #075985; }
+.btn-cancel:hover { background: #d97706; }
 .btn-edit:hover { background: #0369a1; }
 .btn-history:hover { background: #4f46e5; }
 .btn-delete:hover { background: #dc2626; }
+
+.btn-action:disabled,
+.btn-refresh:disabled,
+.btn-primary-sm:disabled,
+.tab-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.actions-cell {
+    white-space: nowrap;
+}
+
+.search-input:focus,
+.filter-select:focus,
+.modal-form input:focus,
+.modal-form select:focus,
+.modal-form textarea:focus {
+    border-color: #0284c7;
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+}
+
+.empty-state {
+    padding: 48px 32px;
+    text-align: center;
+    color: #64748b;
+    line-height: 1.6;
+}
+
+.empty-icon {
+    display: block;
+    font-size: 2rem;
+    margin-bottom: 10px;
+}
+
+.empty-state-box {
+    text-align: center;
+    padding: 32px;
+    color: #64748b;
+}
+
+.loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(241, 245, 249, 0.75);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 1400;
+    gap: 12px;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid #e2e8f0;
+    border-top-color: #0284c7;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.loading-overlay p {
+    color: #475569;
+    font-weight: 500;
+}
 
 .modal {
     position: fixed;

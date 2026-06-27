@@ -1,12 +1,18 @@
-const API_BASE =
-  window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-    ? "http://localhost:5000/api"
-    : "https://aarogya-backend-j3kp.onrender.com/api";
+function getApiBase() {
+  const host = window.location.hostname;
+  if (host === "localhost" || host === "127.0.0.1") {
+    return "http://localhost:5000/api";
+  }
+  return "https://aarogya-backend-j3kp.onrender.com/api";
+}
+
+const API_BASE = getApiBase();
 
 let appointmentsCache = [];
 let medicinesCache = [];
 let patientsCache = [];
 let activePatientType = "";
+let isLoading = false;
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -28,6 +34,24 @@ function formatDate(value) {
   return date.toLocaleDateString("en-IN");
 }
 
+function toInputDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const offset = date.getTimezoneOffset();
+  const local = new Date(date.getTime() - offset * 60000);
+  return local.toISOString().split("T")[0];
+}
+
+function setLoading(loading) {
+  isLoading = loading;
+  const overlay = document.getElementById("loadingOverlay");
+  if (overlay) overlay.style.display = loading ? "flex" : "none";
+
+  document.querySelectorAll(".btn-refresh, .btn-primary-sm, .tab-btn").forEach((btn) => {
+    btn.disabled = loading;
+  });
+}
+
 function showToast(message, type = "success") {
   const toast = document.getElementById("toast");
   toast.textContent = message;
@@ -41,10 +65,22 @@ function showToast(message, type = "success") {
 
 function openModal(id) {
   document.getElementById(id).style.display = "flex";
+  document.body.style.overflow = "hidden";
 }
 
 function closeModal(id) {
   document.getElementById(id).style.display = "none";
+  const anyOpen = [...document.querySelectorAll(".modal")].some(
+    (modal) => modal.style.display === "flex"
+  );
+  if (!anyOpen) document.body.style.overflow = "";
+}
+
+function closeAllModals() {
+  document.querySelectorAll(".modal").forEach((modal) => {
+    modal.style.display = "none";
+  });
+  document.body.style.overflow = "";
 }
 
 function showSection(section, clickedLink) {
@@ -57,9 +93,7 @@ function showSection(section, clickedLink) {
     link.classList.remove("active");
   });
 
-  if (clickedLink) {
-    clickedLink.classList.add("active");
-  }
+  if (clickedLink) clickedLink.classList.add("active");
 
   if (section === "appointments") fetchAppointments();
   if (section === "medicine") fetchMedicine();
@@ -93,7 +127,16 @@ function buildQuery(params) {
   return queryString ? `?${queryString}` : "";
 }
 
+function toggleTableEmpty(tableBodyId, emptyId, hasRows) {
+  const tableScroll = document.getElementById(tableBodyId)?.closest(".table-scroll");
+  const emptyState = document.getElementById(emptyId);
+  if (emptyState) emptyState.style.display = hasRows ? "none" : "block";
+  if (tableScroll) tableScroll.style.display = hasRows ? "block" : "none";
+}
+
 async function fetchAppointments() {
+  if (isLoading) return;
+  setLoading(true);
   try {
     const search = document.getElementById("appointmentSearch").value.trim();
     const status = document.getElementById("appointmentFilter").value;
@@ -103,9 +146,19 @@ async function fetchAppointments() {
 
     appointmentsCache = result.data || [];
     renderAppointmentsTable(appointmentsCache);
-    updateAppointmentStats(appointmentsCache);
+
+    if (status) {
+      const statsResult = await apiRequest(
+        `${API_BASE}/appointments${buildQuery({ search })}`
+      );
+      updateAppointmentStats(statsResult.data || []);
+    } else {
+      updateAppointmentStats(appointmentsCache);
+    }
   } catch (error) {
     showToast(error.message, "error");
+  } finally {
+    setLoading(false);
   }
 }
 
@@ -127,15 +180,10 @@ function updateAppointmentStats(appointments) {
 
 function renderAppointmentsTable(appointments) {
   const tableBody = document.getElementById("tableBody");
-  const emptyState = document.getElementById("appointmentsEmpty");
   tableBody.innerHTML = "";
+  toggleTableEmpty("tableBody", "appointmentsEmpty", appointments.length > 0);
 
-  if (!appointments.length) {
-    emptyState.style.display = "block";
-    return;
-  }
-
-  emptyState.style.display = "none";
+  if (!appointments.length) return;
 
   appointments.forEach((app) => {
     const row = document.createElement("tr");
@@ -146,15 +194,20 @@ function renderAppointmentsTable(appointments) {
       <td>${escapeHtml(app.doctor)}</td>
       <td>${escapeHtml(app.symptoms || "-")}</td>
       <td><span class="status-badge ${statusClass(app.status)}">${escapeHtml(app.status)}</span></td>
-      <td>
+      <td class="actions-cell">
         ${
           app.status === "Pending"
             ? `<button class="btn-action btn-confirm" data-action="confirm-appointment" data-id="${app._id}">Confirm</button>`
             : ""
         }
         ${
-          app.status !== "Cancelled"
-            ? `<button class="btn-action btn-delete" data-action="cancel-appointment" data-id="${app._id}">Cancel</button>`
+          app.status === "Confirmed"
+            ? `<button class="btn-action btn-complete" data-action="complete-appointment" data-id="${app._id}">Complete</button>`
+            : ""
+        }
+        ${
+          app.status !== "Cancelled" && app.status !== "Completed"
+            ? `<button class="btn-action btn-cancel" data-action="cancel-appointment" data-id="${app._id}">Cancel</button>`
             : ""
         }
         <button class="btn-action btn-delete" data-action="delete-appointment" data-id="${app._id}">Delete</button>
@@ -170,7 +223,7 @@ async function updateAppointmentStatus(id, newStatus) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status: newStatus }),
   });
-  showToast(`Appointment ${newStatus.toLowerCase()}`);
+  showToast(`Appointment marked as ${newStatus.toLowerCase()}`);
   fetchAppointments();
 }
 
@@ -182,6 +235,8 @@ async function deleteAppointment(id) {
 }
 
 async function fetchMedicine() {
+  if (isLoading) return;
+  setLoading(true);
   try {
     const search = document.getElementById("medicineSearch").value.trim();
     const status = document.getElementById("medicineFilter").value;
@@ -191,9 +246,19 @@ async function fetchMedicine() {
 
     medicinesCache = result.data || [];
     renderMedicineTable(medicinesCache);
-    updateMedicineStats(medicinesCache);
+
+    if (status) {
+      const statsResult = await apiRequest(
+        `${API_BASE}/medicines${buildQuery({ search })}`
+      );
+      updateMedicineStats(statsResult.data || []);
+    } else {
+      updateMedicineStats(medicinesCache);
+    }
   } catch (error) {
     showToast(error.message, "error");
+  } finally {
+    setLoading(false);
   }
 }
 
@@ -212,15 +277,10 @@ function updateMedicineStats(medicines) {
 
 function renderMedicineTable(medicines) {
   const body = document.getElementById("medicineBody");
-  const emptyState = document.getElementById("medicineEmpty");
   body.innerHTML = "";
+  toggleTableEmpty("medicineBody", "medicineEmpty", medicines.length > 0);
 
-  if (!medicines.length) {
-    emptyState.style.display = "block";
-    return;
-  }
-
-  emptyState.style.display = "none";
+  if (!medicines.length) return;
 
   medicines.forEach((med) => {
     const warnings = [];
@@ -239,7 +299,7 @@ function renderMedicineTable(medicines) {
       <td>₹${escapeHtml(Number(med.price).toFixed(2))}</td>
       <td>${formatDate(med.expiry)}${warnings.length ? `<br>${warnings.join(" ")}` : ""}</td>
       <td><span class="status-badge ${statusClass(med.status)}">${escapeHtml(med.status)}</span></td>
-      <td>
+      <td class="actions-cell">
         <button class="btn-action btn-edit" data-action="edit-medicine" data-id="${med._id}">Edit</button>
         <button class="btn-action btn-delete" data-action="delete-medicine" data-id="${med._id}">Delete</button>
       </td>
@@ -265,9 +325,7 @@ function openMedicineModal(medicine = null) {
     document.getElementById("medBatch").value = medicine.batchNumber || "";
     document.getElementById("medQty").value = medicine.quantity;
     document.getElementById("medPrice").value = medicine.price;
-    document.getElementById("medExpiry").value = new Date(medicine.expiry)
-      .toISOString()
-      .split("T")[0];
+    document.getElementById("medExpiry").value = toInputDate(medicine.expiry);
     document.getElementById("medDescription").value = medicine.description || "";
   }
   openModal("medicineModal");
@@ -287,11 +345,18 @@ async function saveMedicine(event) {
     description: document.getElementById("medDescription").value.trim(),
   };
 
+  if (!payload.name) return showToast("Medicine name is required", "error");
+  if (Number.isNaN(payload.price) || payload.price < 0) return showToast("Enter a valid price", "error");
+  if (Number.isNaN(payload.quantity) || payload.quantity < 0) return showToast("Enter a valid quantity", "error");
+  if (!payload.expiry) return showToast("Expiry date is required", "error");
+
   const medicineId = document.getElementById("medId").value;
   const url = medicineId ? `${API_BASE}/medicines/${medicineId}` : `${API_BASE}/medicines`;
   const method = medicineId ? "PUT" : "POST";
+  const saveBtn = document.querySelector("#medicineForm button[type='submit']");
 
   try {
+    saveBtn.disabled = true;
     await apiRequest(url, {
       method,
       headers: { "Content-Type": "application/json" },
@@ -302,6 +367,8 @@ async function saveMedicine(event) {
     fetchMedicine();
   } catch (error) {
     showToast(error.message, "error");
+  } finally {
+    saveBtn.disabled = false;
   }
 }
 
@@ -317,6 +384,8 @@ async function deleteMedicine(id) {
 }
 
 async function fetchPatients() {
+  if (isLoading) return;
+  setLoading(true);
   try {
     const search = document.getElementById("patientSearch").value.trim();
     const result = await apiRequest(
@@ -336,6 +405,8 @@ async function fetchPatients() {
     }
   } catch (error) {
     showToast(error.message, "error");
+  } finally {
+    setLoading(false);
   }
 }
 
@@ -351,15 +422,10 @@ function updatePatientStats(patients) {
 
 function renderPatientsTable(patients) {
   const body = document.getElementById("patientsBody");
-  const emptyState = document.getElementById("patientsEmpty");
   body.innerHTML = "";
+  toggleTableEmpty("patientsBody", "patientsEmpty", patients.length > 0);
 
-  if (!patients.length) {
-    emptyState.style.display = "block";
-    return;
-  }
-
-  emptyState.style.display = "none";
+  if (!patients.length) return;
 
   patients.forEach((patient) => {
     const typeClass = patient.patientType === "Online" ? "status-online" : "status-walkin";
@@ -371,7 +437,7 @@ function renderPatientsTable(patients) {
       <td>${escapeHtml(patient.doctor || "-")}</td>
       <td>${escapeHtml(patient.lastVisit || "-")}</td>
       <td>${escapeHtml(patient.notes || "-")}</td>
-      <td>
+      <td class="actions-cell">
         <button class="btn-action btn-history" data-action="view-history" data-id="${patient._id}">History</button>
         ${
           patient.patientType === "Walk-in"
@@ -425,11 +491,16 @@ async function savePatient(event) {
     notes: document.getElementById("patNotes").value.trim(),
   };
 
+  if (!payload.name) return showToast("Patient name is required", "error");
+  if (!/^\d{10}$/.test(payload.phone)) return showToast("Phone must be 10 digits", "error");
+
   const patientId = document.getElementById("patId").value;
   const url = patientId ? `${API_BASE}/patients/${patientId}` : `${API_BASE}/patients`;
   const method = patientId ? "PUT" : "POST";
+  const saveBtn = document.querySelector("#patientForm button[type='submit']");
 
   try {
+    saveBtn.disabled = true;
     await apiRequest(url, {
       method,
       headers: { "Content-Type": "application/json" },
@@ -440,6 +511,8 @@ async function savePatient(event) {
     fetchPatients();
   } catch (error) {
     showToast(error.message, "error");
+  } finally {
+    saveBtn.disabled = false;
   }
 }
 
@@ -462,7 +535,7 @@ async function viewHistory(id) {
     document.getElementById("historyModalTitle").textContent = `${patient.name} — Visit History`;
 
     if (!patient.history || !patient.history.length) {
-      historyContent.innerHTML = `<p class="empty-state">No visit history recorded yet.</p>`;
+      historyContent.innerHTML = `<div class="empty-state-box"><span class="empty-icon">📋</span><p>No visit history recorded yet.</p></div>`;
     } else {
       historyContent.innerHTML = patient.history
         .map(
@@ -528,10 +601,17 @@ document.addEventListener("DOMContentLoaded", () => {
     button.addEventListener("click", () => closeModal(button.dataset.close));
   });
 
-  document.getElementById("appointmentSearch").addEventListener(
-    "input",
-    debounce(fetchAppointments)
-  );
+  document.querySelectorAll(".modal").forEach((modal) => {
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) closeModal(modal.id);
+    });
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeAllModals();
+  });
+
+  document.getElementById("appointmentSearch").addEventListener("input", debounce(fetchAppointments));
   document.getElementById("appointmentFilter").addEventListener("change", fetchAppointments);
   document.getElementById("medicineSearch").addEventListener("input", debounce(fetchMedicine));
   document.getElementById("medicineFilter").addEventListener("change", fetchMedicine);
@@ -550,12 +630,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-action]");
-    if (!button) return;
+    if (!button || button.disabled) return;
 
     const { action, id } = button.dataset;
+    button.disabled = true;
 
     try {
       if (action === "confirm-appointment") await updateAppointmentStatus(id, "Confirmed");
+      if (action === "complete-appointment") await updateAppointmentStatus(id, "Completed");
       if (action === "cancel-appointment") await updateAppointmentStatus(id, "Cancelled");
       if (action === "delete-appointment") await deleteAppointment(id);
       if (action === "delete-medicine") await deleteMedicine(id);
@@ -573,6 +655,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } catch (error) {
       showToast(error.message, "error");
+    } finally {
+      button.disabled = false;
     }
   });
 
