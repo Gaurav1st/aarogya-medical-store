@@ -492,10 +492,10 @@ function renderPatientsTable(patients) {
       <td>${escapeHtml(patient.notes || "-")}</td>
       <td class="actions-cell">
         <button class="btn-action btn-history" data-action="view-history" data-id="${patient._id}">History</button>
+        <button class="btn-action btn-edit" data-action="edit-patient" data-id="${patient._id}">Edit</button>
         ${
           patient.patientType === "Walk-in"
-            ? `<button class="btn-action btn-edit" data-action="edit-patient" data-id="${patient._id}">Edit</button>
-               <button class="btn-action btn-delete" data-action="delete-patient" data-id="${patient._id}">Delete</button>`
+            ? `<button class="btn-action btn-delete" data-action="delete-patient" data-id="${patient._id}">Delete</button>`
             : ""
         }
       </td>
