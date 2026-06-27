@@ -25,8 +25,12 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         try {
-            // Live URL ab yahan hai:
-            const response = await fetch('https://aarogya-backend-j3kp.onrender.com/api/appointments', {
+            const API_BASE =
+                window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+                    ? 'http://localhost:5000/api'
+                    : 'https://aarogya-backend-j3kp.onrender.com/api';
+
+            const response = await fetch(`${API_BASE}/appointments`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
