@@ -38,6 +38,7 @@
                 <a href="#" class="nav-link active" data-section="appointments">📅 Appointments</a>
                 <a href="#" class="nav-link" data-section="medicine">📦 Medicine Stock</a>
                 <a href="#" class="nav-link" data-section="patients">👥 Patients</a>
+                <a href="#" class="nav-link" data-section="analytics">📊 Analytics</a>
                 <a href="../index.html" class="nav-link nav-external">🌐 Public Site</a>
                 <a href="#" class="nav-link nav-logout" id="logoutBtn">Logout</a>
             </nav>
@@ -204,6 +205,30 @@
                     </p>
                 </div>
             </section>
+
+            <!-- ANALYTICS -->
+            <section id="analyticsSection" class="dashboard-section" style="display:none;">
+                <div class="section-header">
+                    <div>
+                        <h2>Analytics Dashboard</h2>
+                        <p class="section-subtitle">Key metrics and insights</p>
+                    </div>
+                    <button class="btn-refresh" id="refreshAnalytics">🔄 Refresh</button>
+                </div>
+
+                <div class="stats-grid stats-grid-4">
+                    <div class="stat-card"><span>Today's Appointments</span><h3 id="todayAppointments">0</h3></div>
+                    <div class="stat-card"><span>Total Patients</span><h3 id="totalPatients">0</h3></div>
+                    <div class="stat-card"><span>Total Medicines</span><h3 id="totalMedicines">0</h3></div>
+                    <div class="stat-card stat-low"><span>Low Stock Items</span><h3 id="lowStockCount">0</h3></div>
+                </div>
+
+                <div class="stats-grid stats-grid-3">
+                    <div class="stat-card stat-pending"><span>Pending Appointments</span><h3 id="pendingAppointments">0</h3></div>
+                    <div class="stat-card stat-confirmed"><span>Confirmed Today</span><h3 id="confirmedToday">0</h3></div>
+                    <div class="stat-card stat-completed"><span>Completed Today</span><h3 id="completedToday">0</h3></div>
+                </div>
+            </section>
         </main>
     </div>
 
@@ -310,6 +335,10 @@
                 <div class="input-group">
                     <label for="patDisease">Condition / Disease</label>
                     <input type="text" id="patDisease">
+                </div>
+                <div class="input-group">
+                    <label for="patPrescription">Prescription</label>
+                    <textarea id="patPrescription" rows="2" placeholder="Medicines prescribed..."></textarea>
                 </div>
                 <div class="input-group">
                     <label for="patAddress">Address</label>

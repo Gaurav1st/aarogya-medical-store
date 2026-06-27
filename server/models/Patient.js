@@ -5,6 +5,7 @@ const historyEntrySchema = new mongoose.Schema(
     date: { type: String, default: "" },
     doctor: { type: String, default: "" },
     symptoms: { type: String, default: "" },
+    prescription: { type: String, default: "" },
     notes: { type: String, default: "" },
   },
   { _id: false }
@@ -42,6 +43,11 @@ const PatientSchema = new mongoose.Schema(
     },
 
     disease: {
+      type: String,
+      default: "",
+    },
+
+    prescription: {
       type: String,
       default: "",
     },

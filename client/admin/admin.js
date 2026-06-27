@@ -98,6 +98,7 @@ function showSection(section, clickedLink) {
   if (section === "appointments") fetchAppointments();
   if (section === "medicine") fetchMedicine();
   if (section === "patients") fetchPatients();
+  if (section === "analytics") fetchAnalytics();
 
   closeSidebar();
 }
@@ -522,6 +523,7 @@ function openPatientModal(patient = null) {
     document.getElementById("patDoctor").value = patient.doctor || "";
     document.getElementById("patLastVisit").value = patient.lastVisit || "";
     document.getElementById("patDisease").value = patient.disease || "";
+    document.getElementById("patPrescription").value = patient.prescription || "";
     document.getElementById("patAddress").value = patient.address || "";
     document.getElementById("patNotes").value = patient.notes || "";
   }
@@ -539,6 +541,7 @@ async function savePatient(event) {
     doctor: document.getElementById("patDoctor").value.trim(),
     lastVisit: document.getElementById("patLastVisit").value,
     disease: document.getElementById("patDisease").value.trim(),
+    prescription: document.getElementById("patPrescription").value.trim(),
     address: document.getElementById("patAddress").value.trim(),
     notes: document.getElementById("patNotes").value.trim(),
   };
@@ -596,6 +599,7 @@ async function viewHistory(id) {
             <strong>${escapeHtml(entry.date || "Unknown date")}</strong>
             <div class="history-meta">Doctor: ${escapeHtml(entry.doctor || "-")}</div>
             <div class="history-meta">Symptoms: ${escapeHtml(entry.symptoms || "-")}</div>
+            <div class="history-meta">Prescription: ${escapeHtml(entry.prescription || "-")}</div>
             <div class="history-meta">Notes: ${escapeHtml(entry.notes || "-")}</div>
           </div>
         `
@@ -606,6 +610,45 @@ async function viewHistory(id) {
     openModal("historyModal");
   } catch (error) {
     showToast(error.message, "error");
+  }
+}
+
+async function fetchAnalytics() {
+  if (isLoading) return;
+  setLoading(true);
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    
+    // Fetch all data
+    const [appointmentsResult, patientsResult, medicinesResult] = await Promise.all([
+      apiRequest(`${API_BASE}/appointments`),
+      apiRequest(`${API_BASE}/patients`),
+      apiRequest(`${API_BASE}/medicines`)
+    ]);
+
+    const appointments = appointmentsResult.data || [];
+    const patients = patientsResult.data || [];
+    const medicines = medicinesResult.data || [];
+
+    // Calculate today's stats
+    const todayAppointments = appointments.filter(app => app.date === today);
+    const pendingAppointments = appointments.filter(app => app.status === 'Pending');
+    const confirmedToday = todayAppointments.filter(app => app.status === 'Confirmed');
+    const completedToday = todayAppointments.filter(app => app.status === 'Completed');
+    const lowStockItems = medicines.filter(med => med.isLowStock || med.isOutOfStock);
+
+    // Update UI
+    document.getElementById("todayAppointments").textContent = todayAppointments.length;
+    document.getElementById("totalPatients").textContent = patients.length;
+    document.getElementById("totalMedicines").textContent = medicines.length;
+    document.getElementById("lowStockCount").textContent = lowStockItems.length;
+    document.getElementById("pendingAppointments").textContent = pendingAppointments.length;
+    document.getElementById("confirmedToday").textContent = confirmedToday.length;
+    document.getElementById("completedToday").textContent = completedToday.length;
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    setLoading(false);
   }
 }
 
@@ -644,6 +687,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("refreshAppointments").addEventListener("click", fetchAppointments);
   document.getElementById("refreshMedicine").addEventListener("click", fetchMedicine);
   document.getElementById("refreshPatients").addEventListener("click", fetchPatients);
+  document.getElementById("refreshAnalytics").addEventListener("click", fetchAnalytics);
 
   document.getElementById("openMedicineModal").addEventListener("click", () => openMedicineModal());
   document.getElementById("openPatientModal").addEventListener("click", () => openPatientModal());
