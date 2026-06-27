@@ -635,7 +635,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("logoutBtn").addEventListener("click", (event) => {
     event.preventDefault();
     if (confirm("Logout from admin panel?")) {
-      window.location.href = "../index.html";
+      sessionStorage.removeItem('adminAuthenticated');
+      localStorage.removeItem('adminAuthenticated');
+      window.location.href = "login.html";
     }
   });
 
