@@ -218,11 +218,63 @@ function renderAppointmentsTable(appointments) {
 }
 
 async function updateAppointmentStatus(id, newStatus) {
+
   await apiRequest(`${API_BASE}/appointments/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status: newStatus }),
   });
+
+  // Find appointment details
+  const appointment = appointmentsCache.find(app => app._id === id);
+
+  if (appointment) {
+
+    let message = "";
+
+    if (newStatus === "Confirmed") {
+
+      message =
+`🏥 AarogyaCare
+
+Hello ${appointment.patientName},
+
+✅ Your appointment has been CONFIRMED.
+
+📅 Date: ${appointment.date}
+🕒 Time: ${appointment.timeSlot}
+👨‍⚕️ Doctor: ${appointment.doctor}
+
+Please arrive 10 minutes early.
+
+Thank you.
+AarogyaCare`;
+
+    }
+
+    if (newStatus === "Completed") {
+
+      message =
+`🏥 AarogyaCare
+
+Hello ${appointment.patientName},
+
+✅ Your appointment has been COMPLETED successfully.
+
+Thank you for visiting AarogyaCare.
+
+Stay Healthy ❤️`;
+
+    }
+
+    if (message) {
+      window.open(
+        `https://wa.me/91${appointment.phone}?text=${encodeURIComponent(message)}`,
+        "_blank"
+      );
+    }
+  }
+
   showToast(`Appointment marked as ${newStatus.toLowerCase()}`);
   fetchAppointments();
 }
