@@ -153,6 +153,32 @@ router.put("/:id", async (req, res) => {
   }
 });
 
+// SEARCH Appointments by Phone
+router.get("/search", async (req, res) => {
+  try {
+    const { phone } = req.query;
+    
+    if (!phone || !/^\d{10}$/.test(phone)) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid 10-digit phone number is required",
+      });
+    }
+
+    const appointments = await Appointment.find({ phone })
+      .sort({ createdAt: -1 })
+      .limit(10);
+
+    res.status(200).json({
+      success: true,
+      count: appointments.length,
+      data: appointments,
+    });
+  } catch (error) {
+    handleError(res, error);
+  }
+});
+
 // DELETE Appointment
 router.delete("/:id", async (req, res) => {
   try {

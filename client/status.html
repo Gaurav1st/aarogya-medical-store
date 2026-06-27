@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Check Appointment Status | Aarogya Medical Store</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230284c7'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='white'%3E%E2%9C%9A%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            padding: 20px;
+        }
+        .status-container {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 500px;
+        }
+        .status-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .status-header .cross-icon {
+            font-size: 2rem;
+            color: #0284c7;
+        }
+        .status-header h1 {
+            margin: 0.5rem 0 0.25rem;
+            font-size: 1.5rem;
+            color: #1e293b;
+        }
+        .status-header p {
+            margin: 0;
+            color: #64748b;
+            font-size: 0.875rem;
+        }
+        .status-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .input-group label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #334155;
+        }
+        .input-group input {
+            padding: 0.75rem 1rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+        .input-group input:focus {
+            outline: none;
+            border-color: #0284c7;
+        }
+        .btn-check {
+            background: #0284c7;
+            color: white;
+            padding: 0.875rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-check:hover {
+            background: #0369a1;
+        }
+        .btn-check:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+        .error-message {
+            color: #dc2626;
+            font-size: 0.875rem;
+            text-align: center;
+            display: none;
+            margin-top: 0.5rem;
+        }
+        .back-link {
+            text-align: center;
+            margin-top: 1.5rem;
+        }
+        .back-link a {
+            color: #0284c7;
+            text-decoration: none;
+            font-size: 0.875rem;
+        }
+        .back-link a:hover {
+            text-decoration: underline;
+        }
+        .appointment-result {
+            display: none;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: #f8fafc;
+            border-radius: 8px;
+            border-left: 4px solid #0284c7;
+        }
+        .appointment-result.show {
+            display: block;
+        }
+        .result-item {
+            margin-bottom: 0.5rem;
+        }
+        .result-label {
+            font-weight: 600;
+            color: #334155;
+        }
+        .result-value {
+            color: #64748b;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        .status-pending {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .status-confirmed {
+            background: #dcfce7;
+            color: #166534;
+        }
+        .status-completed {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+        .status-cancelled {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        .no-appointment {
+            display: none;
+            text-align: center;
+            color: #64748b;
+            margin-top: 1rem;
+        }
+        .no-appointment.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="status-container">
+        <div class="status-header">
+            <span class="cross-icon">✚</span>
+            <h1>Check Appointment Status</h1>
+            <p>Enter your phone number to check your appointment</p>
+        </div>
+        <form class="status-form" id="statusForm">
+            <div class="input-group">
+                <label for="phone">Phone Number</label>
+                <input type="tel" id="phone" name="phone" placeholder="9876543210" pattern="[0-9]{10}" required>
+            </div>
+            <button type="submit" class="btn-check" id="checkBtn">Check Status</button>
+            <div class="error-message" id="errorMessage">Please enter a valid 10-digit phone number</div>
+        </form>
+        
+        <div class="appointment-result" id="appointmentResult">
+            <div class="result-item">
+                <span class="result-label">Patient Name:</span>
+                <span class="result-value" id="resultName">-</span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">Date:</span>
+                <span class="result-value" id="resultDate">-</span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">Time Slot:</span>
+                <span class="result-value" id="resultTime">-</span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">Doctor:</span>
+                <span class="result-value" id="resultDoctor">-</span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">Status:</span>
+                <span id="resultStatus">-</span>
+            </div>
+        </div>
+        
+        <div class="no-appointment" id="noAppointment">
+            <p>No appointment found for this phone number.</p>
+        </div>
+        
+        <div class="back-link">
+            <a href="index.html">← Back to Home</a>
+        </div>
+    </div>
+
+    <script>
+        function getApiBase() {
+            const host = window.location.hostname;
+            if (host === "localhost" || host === "127.0.0.1") {
+                return "http://localhost:5000/api";
+            }
+            return "https://aarogya-backend-j3kp.onrender.com/api";
+        }
+
+        const API_BASE = getApiBase();
+
+        document.getElementById('statusForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const phone = document.getElementById('phone').value;
+            const checkBtn = document.getElementById('checkBtn');
+            const errorMessage = document.getElementById('errorMessage');
+            const appointmentResult = document.getElementById('appointmentResult');
+            const noAppointment = document.getElementById('noAppointment');
+            
+            // Validate phone
+            if (!/^\d{10}$/.test(phone)) {
+                errorMessage.style.display = 'block';
+                return;
+            }
+            
+            errorMessage.style.display = 'none';
+            appointmentResult.classList.remove('show');
+            noAppointment.classList.remove('show');
+            checkBtn.disabled = true;
+            checkBtn.textContent = 'Checking...';
+            
+            try {
+                const response = await fetch(`${API_BASE}/appointments/search?phone=${phone}`);
+                const data = await response.json();
+                
+                if (data.success && data.data && data.data.length > 0) {
+                    // Show the most recent appointment
+                    const appointment = data.data[0];
+                    
+                    document.getElementById('resultName').textContent = appointment.patientName;
+                    document.getElementById('resultDate').textContent = appointment.date;
+                    document.getElementById('resultTime').textContent = appointment.timeSlot;
+                    document.getElementById('resultDoctor').textContent = appointment.doctor;
+                    
+                    const statusElement = document.getElementById('resultStatus');
+                    statusElement.textContent = appointment.status;
+                    statusElement.className = `status-badge status-${appointment.status.toLowerCase()}`;
+                    
+                    appointmentResult.classList.add('show');
+                } else {
+                    noAppointment.classList.add('show');
+                }
+            } catch (error) {
+                errorMessage.textContent = 'Error checking status. Please try again.';
+                errorMessage.style.display = 'block';
+            } finally {
+                checkBtn.disabled = false;
+                checkBtn.textContent = 'Check Status';
+            }
+        });
+    </script>
+</body>
+</html>
