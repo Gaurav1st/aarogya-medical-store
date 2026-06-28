@@ -8,6 +8,7 @@ const connectDB = require("./config/db");
 const appointmentRoutes = require("./routes/appointments");
 const medicineRoutes = require("./routes/medicines");
 const patientRoutes = require("./routes/patients");
+const doctorAvailabilityRoutes = require("./routes/doctorAvailability");
 
 const app = express();
 
@@ -23,6 +24,7 @@ app.use(express.static("../client"));
 app.use("/api/appointments", appointmentRoutes);
 app.use("/api/medicines", medicineRoutes);
 app.use("/api/patients", patientRoutes);
+app.use("/api/doctor-availability", doctorAvailabilityRoutes);
 
 app.get("/", (req, res) => {
   res.status(200).json({

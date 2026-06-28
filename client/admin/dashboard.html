@@ -39,6 +39,7 @@
                 <a href="#" class="nav-link" data-section="medicine">📦 Medicine Stock</a>
                 <a href="#" class="nav-link" data-section="patients">👥 Patients</a>
                 <a href="#" class="nav-link" data-section="analytics">📊 Analytics</a>
+                <a href="#" class="nav-link" data-section="availability">🕐 Doctor Availability</a>
                 <a href="../index.html" class="nav-link nav-external">🌐 Public Site</a>
                 <a href="#" class="nav-link nav-logout" id="logoutBtn">Logout</a>
             </nav>
@@ -61,6 +62,10 @@
                     <div class="stat-card stat-confirmed"><span>Confirmed</span><h3 id="confirmedCount">0</h3></div>
                     <div class="stat-card stat-completed"><span>Completed</span><h3 id="completedCount">0</h3></div>
                     <div class="stat-card stat-cancelled"><span>Cancelled</span><h3 id="cancelledCount">0</h3></div>
+                </div>
+
+                <div class="stats-grid stats-grid-2" style="margin-top: 1rem;">
+                    <div class="stat-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;"><span>Today's Follow-ups</span><h3 id="todayFollowUps">0</h3></div>
                 </div>
 
                 <div class="toolbar">
@@ -229,6 +234,74 @@
                     <div class="stat-card stat-completed"><span>Completed Today</span><h3 id="completedToday">0</h3></div>
                 </div>
             </section>
+
+            <!-- DOCTOR AVAILABILITY -->
+            <section id="availabilitySection" class="dashboard-section" style="display:none;">
+                <div class="section-header">
+                    <div>
+                        <h2>Doctor Availability</h2>
+                        <p class="section-subtitle">Configure working hours, days off, and leave dates</p>
+                    </div>
+                    <button class="btn-refresh" id="refreshAvailability">🔄 Refresh</button>
+                </div>
+
+                <form id="availabilityForm" class="modal-form">
+                    <div class="form-row">
+                        <div class="input-group">
+                            <label for="startTime">Start Time</label>
+                            <input type="time" id="startTime" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="endTime">End Time</label>
+                            <input type="time" id="endTime" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="input-group">
+                            <label for="lunchBreakStart">Lunch Break Start</label>
+                            <input type="time" id="lunchBreakStart" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="lunchBreakEnd">Lunch Break End</label>
+                            <input type="time" id="lunchBreakEnd" required>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="weeklyOff">Weekly Off Day</label>
+                        <select id="weeklyOff" required>
+                            <option value="Monday">Monday</option>
+                            <option value="Tuesday">Tuesday</option>
+                            <option value="Wednesday">Wednesday</option>
+                            <option value="Thursday">Thursday</option>
+                            <option value="Friday">Friday</option>
+                            <option value="Saturday">Saturday</option>
+                            <option value="Sunday">Sunday</option>
+                        </select>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="leaveDates">Leave Dates (comma-separated YYYY-MM-DD)</label>
+                        <input type="text" id="leaveDates" placeholder="2026-01-15, 2026-01-20">
+                    </div>
+
+                    <div class="input-group">
+                        <label>Working Days</label>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <label><input type="checkbox" value="Monday" class="workingDay"> Monday</label>
+                            <label><input type="checkbox" value="Tuesday" class="workingDay"> Tuesday</label>
+                            <label><input type="checkbox" value="Wednesday" class="workingDay"> Wednesday</label>
+                            <label><input type="checkbox" value="Thursday" class="workingDay"> Thursday</label>
+                            <label><input type="checkbox" value="Friday" class="workingDay"> Friday</label>
+                            <label><input type="checkbox" value="Saturday" class="workingDay"> Saturday</label>
+                            <label><input type="checkbox" value="Sunday" class="workingDay"> Sunday</label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-primary-sm">Save Availability</button>
+                </form>
+            </section>
         </main>
     </div>
 
@@ -363,7 +436,62 @@
                 <h3 id="historyModalTitle">Patient History</h3>
                 <button class="modal-close" data-close="historyModal">&times;</button>
             </div>
-            <div id="historyContent" class="history-content"></div>
+            <div class="modal-body">
+                <div id="historyContent"></div>
+                <button class="btn-primary-sm" id="createFollowUpBtn" style="margin-top: 1rem;">Create Follow-up</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Follow-up Modal -->
+    <div id="followUpModal" class="modal" style="display:none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Create Follow-up Appointment</h3>
+                <button class="modal-close" data-close="followUpModal">&times;</button>
+            </div>
+            <form id="followUpForm" class="modal-form">
+                <input type="hidden" id="followUpPatientId">
+                <input type="hidden" id="followUpPatientName">
+                <input type="hidden" id="followUpPhone">
+                <input type="hidden" id="followUpDoctor">
+                
+                <div class="input-group">
+                    <label>Patient</label>
+                    <input type="text" id="followUpPatientDisplay" readonly>
+                </div>
+                
+                <div class="input-group">
+                    <label>Doctor</label>
+                    <input type="text" id="followUpDoctorDisplay" readonly>
+                </div>
+                
+                <div class="form-row">
+                    <div class="input-group">
+                        <label for="followUpDate">Follow-up Date *</label>
+                        <input type="date" id="followUpDate" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="followUpTimeSlot">Time Slot *</label>
+                        <select id="followUpTimeSlot" required>
+                            <option value="">Select Slot</option>
+                            <option value="Morning (09:00 AM - 12:00 PM)">Morning (09 AM - 12 PM)</option>
+                            <option value="Afternoon (02:00 PM - 05:00 PM)">Afternoon (02 PM - 05 PM)</option>
+                            <option value="Evening (06:00 PM - 09:00 PM)">Evening (06 PM - 09 PM)</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="input-group">
+                    <label for="followUpNotes">Follow-up Notes</label>
+                    <textarea id="followUpNotes" rows="3" placeholder="Reason for follow-up..."></textarea>
+                </div>
+                
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary-sm" data-close="followUpModal">Cancel</button>
+                    <button type="submit" class="btn-primary-sm">Schedule Follow-up</button>
+                </div>
+            </form>
         </div>
     </div>
 

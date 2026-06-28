@@ -29,7 +29,15 @@ const appointmentSchema = new mongoose.Schema({
     status: {
         type: String,
         enum: ['Pending', 'Confirmed', 'Completed', 'Cancelled'],
-        default: 'Pending' // All new web bookings start as Pending
+        default: 'Pending'
+    },
+    isFollowUp: {
+        type: Boolean,
+        default: false
+    },
+    followUpNotes: {
+        type: String,
+        default: ''
     }
 }, {
     timestamps: true // Automatically adds createdAt and updatedAt dates

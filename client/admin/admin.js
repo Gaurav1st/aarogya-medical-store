@@ -99,6 +99,7 @@ function showSection(section, clickedLink) {
   if (section === "medicine") fetchMedicine();
   if (section === "patients") fetchPatients();
   if (section === "analytics") fetchAnalytics();
+  if (section === "availability") fetchAvailability();
 
   closeSidebar();
 }
@@ -164,6 +165,9 @@ async function fetchAppointments() {
 }
 
 function updateAppointmentStats(appointments) {
+  const today = new Date().toISOString().split('T')[0];
+  const todayAppointments = appointments.filter(app => app.date === today);
+  
   document.getElementById("totalCount").textContent = appointments.length;
   document.getElementById("pendingCount").textContent = appointments.filter(
     (item) => item.status === "Pending"
@@ -176,6 +180,9 @@ function updateAppointmentStats(appointments) {
   ).length;
   document.getElementById("cancelledCount").textContent = appointments.filter(
     (item) => item.status === "Cancelled"
+  ).length;
+  document.getElementById("todayFollowUps").textContent = todayAppointments.filter(
+    (item) => item.isFollowUp
   ).length;
 }
 
@@ -589,6 +596,14 @@ async function viewHistory(id) {
     const historyContent = document.getElementById("historyContent");
     document.getElementById("historyModalTitle").textContent = `${patient.name} — Visit History`;
 
+    // Store patient info for follow-up creation
+    window.currentPatient = {
+      id: patient._id,
+      name: patient.name,
+      phone: patient.phone,
+      doctor: patient.doctor
+    };
+
     if (!patient.history || !patient.history.length) {
       historyContent.innerHTML = `<div class="empty-state-box"><span class="empty-icon">📋</span><p>No visit history recorded yet.</p></div>`;
     } else {
@@ -610,6 +625,76 @@ async function viewHistory(id) {
     openModal("historyModal");
   } catch (error) {
     showToast(error.message, "error");
+  }
+}
+
+async function openFollowUpModal() {
+  if (!window.currentPatient) {
+    showToast("Patient information not available", "error");
+    return;
+  }
+
+  const patient = window.currentPatient;
+  document.getElementById("followUpPatientId").value = patient.id;
+  document.getElementById("followUpPatientName").value = patient.name;
+  document.getElementById("followUpPhone").value = patient.phone;
+  document.getElementById("followUpDoctor").value = patient.doctor || "General Physician (Dr. A. Verma)";
+  
+  document.getElementById("followUpPatientDisplay").value = patient.name;
+  document.getElementById("followUpDoctorDisplay").value = patient.doctor || "General Physician (Dr. A. Verma)";
+  
+  // Set minimum date to today
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById("followUpDate").setAttribute('min', today);
+  
+  closeModal("historyModal");
+  openModal("followUpModal");
+}
+
+async function saveFollowUp(event) {
+  event.preventDefault();
+  if (isLoading) return;
+  setLoading(true);
+
+  try {
+    const payload = {
+      patientName: document.getElementById("followUpPatientName").value,
+      phone: document.getElementById("followUpPhone").value,
+      date: document.getElementById("followUpDate").value,
+      timeSlot: document.getElementById("followUpTimeSlot").value,
+      doctor: document.getElementById("followUpDoctor").value,
+      symptoms: document.getElementById("followUpNotes").value || "Follow-up appointment",
+      isFollowUp: true,
+      followUpNotes: document.getElementById("followUpNotes").value
+    };
+
+    await apiRequest(`${API_BASE}/appointments`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+
+    // Update patient history
+    const historyEntry = {
+      date: payload.date,
+      doctor: payload.doctor,
+      symptoms: payload.followUpNotes || "Follow-up appointment",
+      prescription: "",
+      notes: `Follow-up scheduled for ${payload.timeSlot}`
+    };
+
+    const patientId = document.getElementById("followUpPatientId").value;
+    await apiRequest(`${API_BASE}/patients/${patientId}`, {
+      method: "PUT",
+      body: JSON.stringify({ history: { $push: historyEntry } })
+    });
+
+    showToast("Follow-up appointment created successfully", "success");
+    closeModal("followUpModal");
+    fetchAppointments();
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    setLoading(false);
   }
 }
 
@@ -636,6 +721,7 @@ async function fetchAnalytics() {
     const confirmedToday = todayAppointments.filter(app => app.status === 'Confirmed');
     const completedToday = todayAppointments.filter(app => app.status === 'Completed');
     const lowStockItems = medicines.filter(med => med.isLowStock || med.isOutOfStock);
+    const todayFollowUps = todayAppointments.filter(app => app.isFollowUp);
 
     // Update UI
     document.getElementById("todayAppointments").textContent = todayAppointments.length;
@@ -645,6 +731,69 @@ async function fetchAnalytics() {
     document.getElementById("pendingAppointments").textContent = pendingAppointments.length;
     document.getElementById("confirmedToday").textContent = confirmedToday.length;
     document.getElementById("completedToday").textContent = completedToday.length;
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function fetchAvailability() {
+  if (isLoading) return;
+  setLoading(true);
+  try {
+    const result = await apiRequest(`${API_BASE}/doctor-availability`);
+    const availability = result.data;
+
+    document.getElementById("startTime").value = availability.startTime || "09:00";
+    document.getElementById("endTime").value = availability.endTime || "21:00";
+    document.getElementById("lunchBreakStart").value = availability.lunchBreakStart || "13:00";
+    document.getElementById("lunchBreakEnd").value = availability.lunchBreakEnd || "14:00";
+    document.getElementById("weeklyOff").value = availability.weeklyOff || "Sunday";
+    document.getElementById("leaveDates").value = (availability.leaveDates || []).join(", ");
+
+    // Set working days checkboxes
+    const workingDays = availability.workingDays || ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    document.querySelectorAll(".workingDay").forEach(checkbox => {
+      checkbox.checked = workingDays.includes(checkbox.value);
+    });
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function saveAvailability(event) {
+  event.preventDefault();
+  if (isLoading) return;
+  setLoading(true);
+
+  try {
+    const workingDays = [];
+    document.querySelectorAll(".workingDay:checked").forEach(checkbox => {
+      workingDays.push(checkbox.value);
+    });
+
+    const leaveDatesStr = document.getElementById("leaveDates").value;
+    const leaveDates = leaveDatesStr ? leaveDatesStr.split(",").map(d => d.trim()).filter(d => d) : [];
+
+    const payload = {
+      startTime: document.getElementById("startTime").value,
+      endTime: document.getElementById("endTime").value,
+      lunchBreakStart: document.getElementById("lunchBreakStart").value,
+      lunchBreakEnd: document.getElementById("lunchBreakEnd").value,
+      weeklyOff: document.getElementById("weeklyOff").value,
+      workingDays,
+      leaveDates
+    };
+
+    await apiRequest(`${API_BASE}/doctor-availability`, {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    });
+
+    showToast("Availability saved successfully", "success");
   } catch (error) {
     showToast(error.message, "error");
   } finally {
@@ -688,12 +837,16 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("refreshMedicine").addEventListener("click", fetchMedicine);
   document.getElementById("refreshPatients").addEventListener("click", fetchPatients);
   document.getElementById("refreshAnalytics").addEventListener("click", fetchAnalytics);
+  document.getElementById("refreshAvailability").addEventListener("click", fetchAvailability);
 
   document.getElementById("openMedicineModal").addEventListener("click", () => openMedicineModal());
   document.getElementById("openPatientModal").addEventListener("click", () => openPatientModal());
 
   document.getElementById("medicineForm").addEventListener("submit", saveMedicine);
   document.getElementById("patientForm").addEventListener("submit", savePatient);
+  document.getElementById("availabilityForm").addEventListener("submit", saveAvailability);
+  document.getElementById("followUpForm").addEventListener("submit", saveFollowUp);
+  document.getElementById("createFollowUpBtn").addEventListener("click", openFollowUpModal);
 
   document.querySelectorAll("[data-close]").forEach((button) => {
     button.addEventListener("click", () => closeModal(button.dataset.close));
