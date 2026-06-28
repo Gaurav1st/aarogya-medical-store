@@ -40,6 +40,7 @@
                 <a href="#" class="nav-link" data-section="patients">👥 Patients</a>
                 <a href="#" class="nav-link" data-section="analytics">📊 Analytics</a>
                 <a href="#" class="nav-link" data-section="availability">🕐 Doctor Availability</a>
+                <a href="#" class="nav-link" data-section="queue">🎫 Queue Management</a>
                 <a href="../index.html" class="nav-link nav-external">🌐 Public Site</a>
                 <a href="#" class="nav-link nav-logout" id="logoutBtn">Logout</a>
             </nav>
@@ -305,10 +306,98 @@
                     <button type="submit" class="btn-primary-sm">Save Availability</button>
                 </form>
             </section>
+
+            <!-- QUEUE MANAGEMENT -->
+            <section id="queueSection" class="dashboard-section" style="display:none;">
+                <div class="section-header">
+                    <div>
+                        <h2>Queue Management</h2>
+                        <p class="section-subtitle">Manage today's patient token queue in real-time</p>
+                    </div>
+                    <button class="btn-refresh" id="refreshQueue">🔄 Refresh</button>
+                </div>
+
+                <!-- Stats -->
+                <div class="stats-grid stats-grid-4" id="queueStatsGrid">
+                    <div class="stat-card stat-confirmed"><span>Queue Status</span><h3 id="qStatStatus">-</h3></div>
+                    <div class="stat-card"><span>Current Token</span><h3 id="qStatCurrent">-</h3></div>
+                    <div class="stat-card stat-pending"><span>Waiting Patients</span><h3 id="qStatWaiting">0</h3></div>
+                    <div class="stat-card stat-completed"><span>Completed Today</span><h3 id="qStatCompleted">0</h3></div>
+                </div>
+
+                <!-- Admin Controls -->
+                <div class="table-container" style="padding:20px; margin-bottom:16px;">
+                    <p style="font-size:0.85rem;color:#64748b;margin-bottom:12px;font-weight:600;">QUEUE CONTROLS</p>
+                    <div class="queue-controls">
+                        <button class="btn-primary-sm" id="qBtnStart">▶ Start Queue</button>
+                        <button class="btn-action btn-confirm" id="qBtnNext">⏭ Next Patient</button>
+                        <button class="btn-action btn-edit" id="qBtnPrev">⏮ Previous</button>
+                        <button class="btn-action btn-cancel" id="qBtnSkip">⏩ Skip Patient</button>
+                        <button class="btn-action btn-complete" id="qBtnComplete">✔ Complete Current</button>
+                        <button class="btn-action btn-cancel" id="qBtnPause">⏸ Pause Queue</button>
+                        <button class="btn-action btn-confirm" id="qBtnResume">▶ Resume Queue</button>
+                        <button class="btn-action btn-history" id="qBtnLunchStart">🍽 Start Lunch</button>
+                        <button class="btn-action btn-history" id="qBtnLunchEnd">✅ End Lunch</button>
+                        <button class="btn-action btn-delete" id="qBtnClose">■ Close Queue</button>
+                    </div>
+                </div>
+
+                <!-- Working Schedule -->
+                <div class="table-container" style="padding:20px;">
+                    <p style="font-size:0.85rem;color:#64748b;margin-bottom:12px;font-weight:600;">WORKING SCHEDULE & TIMING</p>
+                    <div class="form-row">
+                        <div class="input-group">
+                            <label for="qClinicStart">Clinic Start Time</label>
+                            <input type="time" id="qClinicStart" value="09:00">
+                        </div>
+                        <div class="input-group">
+                            <label for="qClinicEnd">Clinic End Time</label>
+                            <input type="time" id="qClinicEnd" value="21:00">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="input-group">
+                            <label for="qLunchStart">Lunch Start</label>
+                            <input type="time" id="qLunchStart" value="13:00">
+                        </div>
+                        <div class="input-group">
+                            <label for="qLunchEnd">Lunch End</label>
+                            <input type="time" id="qLunchEnd" value="14:00">
+                        </div>
+                    </div>
+                    <div class="input-group" style="max-width:280px;">
+                        <label for="qAvgConsult">Avg. Consultation Time (minutes)</label>
+                        <input type="number" id="qAvgConsult" value="10" min="1" max="60">
+                    </div>
+                    <button class="btn-primary-sm" id="qBtnSaveSchedule" style="margin-top:8px;">Save Schedule</button>
+                </div>
+
+                <!-- Today's Token List -->
+                <div class="table-container" style="margin-top:16px;">
+                    <div class="table-scroll">
+                        <table id="queueTable">
+                            <thead>
+                                <tr>
+                                    <th>Token</th>
+                                    <th>Patient</th>
+                                    <th>Phone</th>
+                                    <th>Time Slot</th>
+                                    <th>Doctor</th>
+                                    <th>Appt. Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="queueTableBody"></tbody>
+                        </table>
+                    </div>
+                    <p id="queueEmpty" class="empty-state" style="display:none;">
+                        <span class="empty-icon">🎫</span>
+                        No confirmed appointments with tokens for today yet.
+                    </p>
+                </div>
+            </section>
+
         </main>
     </div>
-
-    <!-- Medicine Modal -->
     <div id="medicineModal" class="modal" style="display:none;">
         <div class="modal-content">
             <div class="modal-header">

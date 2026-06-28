@@ -337,6 +337,22 @@ td small {
 .btn-delete:hover { background: #dc2626; }
 .btn-pay:hover { background: #15803d; }
 
+.queue-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.queue-token-current td {
+    background: #dcfce7;
+    font-weight: 600;
+}
+
+.queue-token-completed td {
+    opacity: 0.55;
+    text-decoration: line-through;
+}
+
 .btn-action:disabled,
 .btn-refresh:disabled,
 .btn-primary-sm:disabled,

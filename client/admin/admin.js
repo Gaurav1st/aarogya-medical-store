@@ -523,6 +523,7 @@ function showSection(section, clickedLink) {
   if (section === "patients") fetchPatients();
   if (section === "analytics") fetchAnalytics();
   if (section === "availability") fetchAvailability();
+  if (section === "queue") fetchQueueState();
 
   closeSidebar();
 }
@@ -1325,6 +1326,97 @@ async function saveAvailability(event) {
   }
 }
 
+// ─── QUEUE MANAGEMENT ─────────────────────────────────────────────────────────
+
+let queueAutoRefreshTimer = null;
+
+async function fetchQueueState() {
+  try {
+    const result = await apiRequest(`${API_BASE}/queue/state`);
+    const d = result.data;
+
+    document.getElementById("qStatStatus").textContent = d.status;
+    document.getElementById("qStatCurrent").textContent = d.currentToken > 0 ? `T-${String(d.currentToken).padStart(3,"0")}` : "-";
+    document.getElementById("qStatWaiting").textContent = d.waitingCount;
+    document.getElementById("qStatCompleted").textContent = d.completedCount;
+
+    // Populate schedule fields
+    document.getElementById("qClinicStart").value = d.schedule.clinicStart || "09:00";
+    document.getElementById("qClinicEnd").value   = d.schedule.clinicEnd   || "21:00";
+    document.getElementById("qLunchStart").value  = d.schedule.lunchStart  || "13:00";
+    document.getElementById("qLunchEnd").value    = d.schedule.lunchEnd    || "14:00";
+    document.getElementById("qAvgConsult").value  = d.avgConsultMins       || 10;
+
+    // Fetch today's token list
+    const today = new Date().toISOString().split("T")[0];
+    const apptResult = await apiRequest(`${API_BASE}/appointments?search=&status=`);
+    const todayTokens = (apptResult.data || [])
+      .filter(a => a.date === today && a.tokenNumber != null && a.status !== "Cancelled")
+      .sort((a, b) => a.tokenNumber - b.tokenNumber);
+
+    renderQueueTable(todayTokens, d.currentToken);
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
+function renderQueueTable(tokens, currentToken) {
+  const body = document.getElementById("queueTableBody");
+  const empty = document.getElementById("queueEmpty");
+  const tableScroll = body.closest(".table-scroll");
+
+  body.innerHTML = "";
+  if (!tokens.length) {
+    empty.style.display = "block";
+    tableScroll.style.display = "none";
+    return;
+  }
+  empty.style.display = "none";
+  tableScroll.style.display = "block";
+
+  tokens.forEach(a => {
+    const isCurrent = a.tokenNumber === currentToken;
+    const isCompleted = a.status === "Completed";
+    const row = document.createElement("tr");
+    if (isCurrent) row.classList.add("queue-token-current");
+    if (isCompleted) row.classList.add("queue-token-completed");
+    row.innerHTML = `
+      <td><strong>T-${String(a.tokenNumber).padStart(3,"0")}</strong>${isCurrent ? ' <span class="status-badge status-confirmed">Now</span>' : ""}</td>
+      <td>${escapeHtml(a.patientName)}</td>
+      <td>${escapeHtml(a.phone)}</td>
+      <td>${escapeHtml(a.timeSlot)}</td>
+      <td>${escapeHtml(a.doctor)}</td>
+      <td><span class="status-badge ${statusClass(a.status)}">${escapeHtml(a.status)}</span></td>
+    `;
+    body.appendChild(row);
+  });
+}
+
+async function queueAction(action, extraPayload = {}) {
+  try {
+    await apiRequest(`${API_BASE}/queue/action`, {
+      method: "POST",
+      body: JSON.stringify({ action, ...extraPayload }),
+    });
+    showToast(`Queue: ${action.replace(/_/g, " ")}`);
+    fetchQueueState();
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
+function startQueueAutoRefresh() {
+  stopQueueAutoRefresh();
+  queueAutoRefreshTimer = setInterval(fetchQueueState, 15000);
+}
+
+function stopQueueAutoRefresh() {
+  if (queueAutoRefreshTimer) {
+    clearInterval(queueAutoRefreshTimer);
+    queueAutoRefreshTimer = null;
+  }
+}
+
 function debounce(fn, delay = 350) {
   let timer;
   return (...args) => {
@@ -1362,6 +1454,39 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("refreshPatients").addEventListener("click", fetchPatients);
   document.getElementById("refreshAnalytics").addEventListener("click", fetchAnalytics);
   document.getElementById("refreshAvailability").addEventListener("click", fetchAvailability);
+  document.getElementById("refreshQueue").addEventListener("click", fetchQueueState);
+
+  // Queue control buttons
+  document.getElementById("qBtnStart").addEventListener("click", () => queueAction("start"));
+  document.getElementById("qBtnNext").addEventListener("click", () => queueAction("next"));
+  document.getElementById("qBtnPrev").addEventListener("click", () => queueAction("previous"));
+  document.getElementById("qBtnSkip").addEventListener("click", () => queueAction("skip"));
+  document.getElementById("qBtnComplete").addEventListener("click", () => queueAction("complete"));
+  document.getElementById("qBtnPause").addEventListener("click", () => queueAction("pause"));
+  document.getElementById("qBtnResume").addEventListener("click", () => queueAction("resume"));
+  document.getElementById("qBtnLunchStart").addEventListener("click", () => queueAction("lunch_start"));
+  document.getElementById("qBtnLunchEnd").addEventListener("click", () => queueAction("lunch_end"));
+  document.getElementById("qBtnClose").addEventListener("click", () => queueAction("close"));
+  document.getElementById("qBtnSaveSchedule").addEventListener("click", () => {
+    queueAction("update_schedule", {
+      avgConsultMins: document.getElementById("qAvgConsult").value,
+      clinicStart: document.getElementById("qClinicStart").value,
+      clinicEnd:   document.getElementById("qClinicEnd").value,
+      lunchStart:  document.getElementById("qLunchStart").value,
+      lunchEnd:    document.getElementById("qLunchEnd").value,
+    });
+  });
+
+  // Auto-refresh queue every 15s when section is visible
+  document.querySelectorAll(".nav-link[data-section]").forEach(link => {
+    link.addEventListener("click", () => {
+      if (link.dataset.section === "queue") {
+        startQueueAutoRefresh();
+      } else {
+        stopQueueAutoRefresh();
+      }
+    });
+  });
   document.getElementById("downloadPrescriptionBtn").addEventListener("click", downloadPrescriptionPdf);
   document.getElementById("printPrescriptionBtn").addEventListener("click", printPrescription);
 

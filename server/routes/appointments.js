@@ -122,6 +122,18 @@ router.put("/:id", async (req, res) => {
         });
       }
       update.status = req.body.status;
+
+      // Auto-assign token when confirming
+      if (req.body.status === "Confirmed") {
+        const appt = await Appointment.findById(req.params.id);
+        if (appt && !appt.tokenNumber) {
+          const lastToken = await Appointment.findOne({
+            date: appt.date,
+            tokenNumber: { $ne: null },
+          }).sort({ tokenNumber: -1 });
+          update.tokenNumber = lastToken ? lastToken.tokenNumber + 1 : 1;
+        }
+      }
     }
 
     if (req.body.paymentStatus !== undefined) {

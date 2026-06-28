@@ -162,6 +162,41 @@
         .no-appointment.show {
             display: block;
         }
+        .queue-info {
+            display: none;
+            margin-top: 1rem;
+            padding: 1rem;
+            background: #f0fdf4;
+            border-radius: 8px;
+            border-left: 4px solid #16a34a;
+        }
+        .queue-info.show { display: block; }
+        .queue-info.paused { background: #fefce8; border-left-color: #ca8a04; }
+        .queue-info.lunch  { background: #fff7ed; border-left-color: #ea580c; }
+        .queue-info.closed { background: #f1f5f9; border-left-color: #94a3b8; }
+        .queue-token {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #16a34a;
+            text-align: center;
+            margin: 0.25rem 0;
+        }
+        .queue-status-label {
+            text-align: center;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #64748b;
+            text-transform: uppercase;
+            margin-bottom: 0.75rem;
+        }
+        .queue-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            margin-bottom: 0.4rem;
+        }
+        .queue-row span:first-child { color: #64748b; }
+        .queue-row span:last-child  { font-weight: 600; color: #1e293b; }
     </style>
 </head>
 <body>
@@ -206,6 +241,16 @@
         <div class="no-appointment" id="noAppointment">
             <p>No appointment found for this phone number.</p>
         </div>
+
+        <div class="queue-info" id="queueInfo">
+            <div class="queue-status-label" id="queueStatusLabel">Queue Status</div>
+            <div class="queue-token" id="queueTokenDisplay">-</div>
+            <div class="queue-row"><span>Your Token</span><span id="qPatientToken">-</span></div>
+            <div class="queue-row"><span>Current Token</span><span id="qCurrentToken">-</span></div>
+            <div class="queue-row"><span>People Ahead</span><span id="qPeopleAhead">-</span></div>
+            <div class="queue-row"><span>Est. Waiting Time</span><span id="qETA">-</span></div>
+            <div class="queue-row" id="qLunchRow" style="display:none;"><span>Lunch Ends In</span><span id="qLunchRemaining">-</span></div>
+        </div>
         
         <div class="back-link">
             <a href="index.html">← Back to Home</a>
@@ -222,46 +267,121 @@
         }
 
         const API_BASE = getApiBase();
+        let queuePollTimer = null;
+        let lastCheckedPhone = null;
+
+        function padToken(n) {
+            return "T-" + String(n).padStart(3, "0");
+        }
+
+        function renderQueueInfo(data) {
+            const box = document.getElementById("queueInfo");
+            const statusLabel = document.getElementById("queueStatusLabel");
+            const tokenDisplay = document.getElementById("queueTokenDisplay");
+
+            if (!data) {
+                box.classList.remove("show");
+                return;
+            }
+
+            const { tokenNumber, currentToken, peopleAhead, eta, queueStatus, lunchRemainingMins } = data;
+
+            // style box by status
+            box.className = "queue-info show";
+            if (queueStatus === "Paused")       box.classList.add("paused");
+            else if (queueStatus === "Lunch Break") box.classList.add("lunch");
+            else if (queueStatus === "Closed")  box.classList.add("closed");
+
+            // Status label
+            const statusMap = {
+                "Consulting":   "🟢 Consulting",
+                "Paused":       "⏸ Doctor Temporarily Unavailable",
+                "Lunch Break":  "🍽 Lunch Break",
+                "Closed":       "🔴 Clinic Closed",
+            };
+            statusLabel.textContent = statusMap[queueStatus] || queueStatus;
+
+            // Token display
+            tokenDisplay.textContent = padToken(tokenNumber);
+            tokenDisplay.style.color = queueStatus === "Closed" ? "#94a3b8"
+                : peopleAhead === 0 ? "#16a34a" : "#0284c7";
+
+            document.getElementById("qPatientToken").textContent  = padToken(tokenNumber);
+            document.getElementById("qCurrentToken").textContent  = currentToken > 0 ? padToken(currentToken) : "Not started";
+            document.getElementById("qPeopleAhead").textContent   = peopleAhead;
+            document.getElementById("qETA").textContent           = queueStatus === "Closed" ? "Clinic Closed"
+                : queueStatus === "Paused" ? "Waiting for doctor..."
+                : eta;
+
+            const lunchRow = document.getElementById("qLunchRow");
+            if (queueStatus === "Lunch Break" && lunchRemainingMins > 0) {
+                lunchRow.style.display = "flex";
+                document.getElementById("qLunchRemaining").textContent = `~${lunchRemainingMins} min`;
+            } else {
+                lunchRow.style.display = "none";
+            }
+        }
+
+        async function pollQueue(phone) {
+            try {
+                const response = await fetch(`${API_BASE}/queue/patient?phone=${phone}`);
+                const data = await response.json();
+                if (data.success && data.data) {
+                    renderQueueInfo(data.data);
+                }
+            } catch (_e) { /* silent */ }
+        }
 
         document.getElementById('statusForm').addEventListener('submit', async function(e) {
             e.preventDefault();
-            
+
             const phone = document.getElementById('phone').value;
             const checkBtn = document.getElementById('checkBtn');
             const errorMessage = document.getElementById('errorMessage');
             const appointmentResult = document.getElementById('appointmentResult');
             const noAppointment = document.getElementById('noAppointment');
-            
-            // Validate phone
+            const queueInfo = document.getElementById('queueInfo');
+
             if (!/^\d{10}$/.test(phone)) {
                 errorMessage.style.display = 'block';
                 return;
             }
-            
+
             errorMessage.style.display = 'none';
             appointmentResult.classList.remove('show');
             noAppointment.classList.remove('show');
+            queueInfo.classList.remove('show');
             checkBtn.disabled = true;
             checkBtn.textContent = 'Checking...';
-            
+
+            // Stop previous poll
+            if (queuePollTimer) clearInterval(queuePollTimer);
+
             try {
                 const response = await fetch(`${API_BASE}/appointments/search?phone=${phone}`);
                 const data = await response.json();
-                
+
                 if (data.success && data.data && data.data.length > 0) {
-                    // Show the most recent appointment
                     const appointment = data.data[0];
-                    
-                    document.getElementById('resultName').textContent = appointment.patientName;
-                    document.getElementById('resultDate').textContent = appointment.date;
-                    document.getElementById('resultTime').textContent = appointment.timeSlot;
+
+                    document.getElementById('resultName').textContent   = appointment.patientName;
+                    document.getElementById('resultDate').textContent   = appointment.date;
+                    document.getElementById('resultTime').textContent   = appointment.timeSlot;
                     document.getElementById('resultDoctor').textContent = appointment.doctor;
-                    
+
                     const statusElement = document.getElementById('resultStatus');
                     statusElement.textContent = appointment.status;
-                    statusElement.className = `status-badge status-${appointment.status.toLowerCase()}`;
-                    
+                    statusElement.className   = `status-badge status-${appointment.status.toLowerCase()}`;
+
                     appointmentResult.classList.add('show');
+
+                    // Show queue info if appointment is today and confirmed
+                    const today = new Date().toISOString().split("T")[0];
+                    if (appointment.date === today && appointment.tokenNumber) {
+                        lastCheckedPhone = phone;
+                        await pollQueue(phone);
+                        queuePollTimer = setInterval(() => pollQueue(phone), 15000);
+                    }
                 } else {
                     noAppointment.classList.add('show');
                 }

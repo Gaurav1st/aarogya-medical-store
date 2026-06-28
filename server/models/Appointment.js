@@ -39,6 +39,10 @@ const appointmentSchema = new mongoose.Schema({
         type: String,
         default: ''
     },
+    tokenNumber: {
+        type: Number,
+        default: null
+    },
     consultationFee: {
         type: Number,
         default: 0
