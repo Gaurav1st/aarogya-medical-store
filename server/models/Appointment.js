@@ -38,6 +38,20 @@ const appointmentSchema = new mongoose.Schema({
     followUpNotes: {
         type: String,
         default: ''
+    },
+    consultationFee: {
+        type: Number,
+        default: 0
+    },
+    paymentStatus: {
+        type: String,
+        enum: ['Pending', 'Paid', 'Free'],
+        default: 'Pending'
+    },
+    paymentMethod: {
+        type: String,
+        enum: ['Cash', 'UPI', 'Card', ''],
+        default: ''
     }
 }, {
     timestamps: true // Automatically adds createdAt and updatedAt dates

@@ -64,8 +64,10 @@
                     <div class="stat-card stat-cancelled"><span>Cancelled</span><h3 id="cancelledCount">0</h3></div>
                 </div>
 
-                <div class="stats-grid stats-grid-2" style="margin-top: 1rem;">
+                <div class="stats-grid stats-grid-3" style="margin-top: 1rem;">
                     <div class="stat-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;"><span>Today's Follow-ups</span><h3 id="todayFollowUps">0</h3></div>
+                    <div class="stat-card stat-confirmed"><span>Today's Revenue</span><h3 id="todayRevenue">₹0</h3></div>
+                    <div class="stat-card stat-pending"><span>Pending Payments</span><h3 id="pendingPayments">0</h3></div>
                 </div>
 
                 <div class="toolbar">
@@ -89,6 +91,7 @@
                                     <th>Date &amp; Slot</th>
                                     <th>Doctor</th>
                                     <th>Symptoms</th>
+                                    <th>Fee &amp; Payment</th>
                                     <th>Status</th>
                                     <th>Actions</th>
                                 </tr>
@@ -421,6 +424,34 @@
                     <label for="patNotes">Notes</label>
                     <textarea id="patNotes" rows="2"></textarea>
                 </div>
+                <div class="reports-section">
+                    <div class="reports-section-header">
+                        <div>
+                            <h4>Reports</h4>
+                            <p class="section-subtitle">Upload PDF, JPG, or PNG files for this patient.</p>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="input-group">
+                            <label for="patReportType">Report Type</label>
+                            <select id="patReportType">
+                                <option value="Lab Report">Lab Report</option>
+                                <option value="Prescription">Prescription</option>
+                                <option value="Scan">Scan</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label for="patReportFile">Upload File</label>
+                            <input type="file" id="patReportFile" accept=".pdf,.jpg,.jpeg,.png">
+                        </div>
+                    </div>
+                    <div class="reports-actions">
+                        <button type="button" class="btn-secondary-sm" id="uploadReportBtn">Upload Report</button>
+                    </div>
+                    <p id="patientReportHelp" class="field-help">Save patient first before uploading reports.</p>
+                    <div id="patientReportsList" class="reports-list"></div>
+                </div>
                 <div class="modal-actions">
                     <button type="button" class="btn-secondary-sm" data-close="patientModal">Cancel</button>
                     <button type="submit" class="btn-primary-sm">Save Patient</button>
@@ -437,7 +468,16 @@
                 <button class="modal-close" data-close="historyModal">&times;</button>
             </div>
             <div class="modal-body">
+                <div class="history-toolbar">
+                    <button type="button" class="btn-secondary-sm" id="downloadPrescriptionBtn">Download PDF</button>
+                    <button type="button" class="btn-secondary-sm" id="printPrescriptionBtn">Print</button>
+                </div>
+                <div id="historyPrescriptionSummary" class="prescription-summary"></div>
                 <div id="historyContent"></div>
+                <div id="historyReportsSection" class="history-reports-section">
+                    <h4>Reports</h4>
+                    <div id="historyReportsList" class="reports-list"></div>
+                </div>
                 <button class="btn-primary-sm" id="createFollowUpBtn" style="margin-top: 1rem;">Create Follow-up</button>
             </div>
         </div>
@@ -502,6 +542,7 @@
 
     <div id="toast" class="toast" style="display:none;"></div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="admin.js"></script>
 </body>
 </html>

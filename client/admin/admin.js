@@ -7,12 +7,16 @@ function getApiBase() {
 }
 
 const API_BASE = getApiBase();
+const CLINIC_NAME = "Aarogya Medical Store";
+const DEFAULT_DOCTOR = "General Physician (Dr. A. Verma)";
 
 let appointmentsCache = [];
 let medicinesCache = [];
 let patientsCache = [];
 let activePatientType = "";
 let isLoading = false;
+let currentHistoryPatient = null;
+let currentPatientModalData = null;
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -32,6 +36,425 @@ function formatDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return escapeHtml(value);
   return date.toLocaleDateString("en-IN");
+}
+
+function getDisplayHistoryEntries(patient) {
+  if (Array.isArray(patient?.history) && patient.history.length) {
+    return patient.history;
+  }
+
+  if (
+    patient?.lastVisit ||
+    patient?.doctor ||
+    patient?.disease ||
+    patient?.prescription ||
+    patient?.notes
+  ) {
+    return [
+      {
+        date: patient.lastVisit || "",
+        doctor: patient.doctor || "",
+        symptoms: patient.disease || "",
+        prescription: patient.prescription || "",
+        notes: patient.notes || "",
+      },
+    ];
+  }
+
+  return [];
+}
+
+function buildPrescriptionData(patient) {
+  const historyEntries = getDisplayHistoryEntries(patient);
+  const latestEntry = historyEntries[0] || {};
+
+  return {
+    clinicName: CLINIC_NAME,
+    doctorName: latestEntry.doctor || patient.doctor || DEFAULT_DOCTOR,
+    patientName: patient.name || "-",
+    age: patient.age ? String(patient.age) : "-",
+    gender: patient.gender || "-",
+    date: latestEntry.date || patient.lastVisit || new Date().toISOString().split("T")[0],
+    diagnosis: latestEntry.symptoms || patient.disease || "-",
+    prescription: latestEntry.prescription || patient.prescription || "-",
+    advice: latestEntry.notes || patient.notes || "-",
+    nextVisit: patient.nextVisit || "Not scheduled",
+  };
+}
+
+function getPrescriptionHtml(data) {
+  return `
+    <!DOCTYPE html>
+    <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <title>Prescription - ${escapeHtml(data.patientName)}</title>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            color: #1e293b;
+            margin: 0;
+            padding: 32px;
+            line-height: 1.5;
+          }
+          .sheet {
+            max-width: 800px;
+            margin: 0 auto;
+            border: 1px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 28px;
+          }
+          .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #0284c7;
+            padding-bottom: 16px;
+            margin-bottom: 20px;
+          }
+          .clinic-mark {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: #0284c7;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            font-weight: bold;
+          }
+          .clinic-name {
+            font-size: 24px;
+            font-weight: 700;
+            margin: 0 0 4px;
+          }
+          .clinic-subtitle {
+            font-size: 14px;
+            color: #64748b;
+            margin: 0;
+          }
+          .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px 20px;
+            margin-bottom: 22px;
+          }
+          .meta-item {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px 12px;
+          }
+          .label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+          }
+          .value {
+            white-space: pre-wrap;
+            word-break: break-word;
+          }
+          .section {
+            margin-top: 18px;
+          }
+          .section-title {
+            font-size: 15px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: #0f172a;
+          }
+          .section-box {
+            min-height: 72px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px;
+            white-space: pre-wrap;
+            word-break: break-word;
+          }
+          .signature-row {
+            margin-top: 40px;
+            display: flex;
+            justify-content: flex-end;
+          }
+          .signature-box {
+            width: 220px;
+            text-align: center;
+          }
+          .signature-line {
+            border-top: 1px solid #0f172a;
+            margin-bottom: 8px;
+            height: 24px;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="sheet">
+          <div class="header">
+            <div style="display:flex; gap:14px; align-items:center;">
+              <div class="clinic-mark">✚</div>
+              <div>
+                <p class="clinic-name">${escapeHtml(data.clinicName)}</p>
+                <p class="clinic-subtitle">Professional Patient Prescription</p>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <strong>Doctor</strong><br>
+              ${escapeHtml(data.doctorName)}
+            </div>
+          </div>
+
+          <div class="meta-grid">
+            <div class="meta-item"><span class="label">Patient Name</span><span class="value">${escapeHtml(data.patientName)}</span></div>
+            <div class="meta-item"><span class="label">Date</span><span class="value">${escapeHtml(data.date)}</span></div>
+            <div class="meta-item"><span class="label">Age</span><span class="value">${escapeHtml(data.age)}</span></div>
+            <div class="meta-item"><span class="label">Gender</span><span class="value">${escapeHtml(data.gender)}</span></div>
+            <div class="meta-item" style="grid-column: 1 / -1;"><span class="label">Diagnosis</span><span class="value">${escapeHtml(data.diagnosis)}</span></div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Prescription</div>
+            <div class="section-box">${escapeHtml(data.prescription)}</div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Advice</div>
+            <div class="section-box">${escapeHtml(data.advice)}</div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Next Visit</div>
+            <div class="section-box">${escapeHtml(data.nextVisit)}</div>
+          </div>
+
+          <div class="signature-row">
+            <div class="signature-box">
+              <div class="signature-line"></div>
+              <div>Doctor Signature</div>
+            </div>
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+}
+
+function renderPrescriptionSummary(patient) {
+  const container = document.getElementById("historyPrescriptionSummary");
+  const data = buildPrescriptionData(patient);
+
+  container.innerHTML = `
+    <div class="prescription-grid">
+      <div class="prescription-field"><strong>Clinic:</strong> ${escapeHtml(data.clinicName)}</div>
+      <div class="prescription-field"><strong>Doctor:</strong> ${escapeHtml(data.doctorName)}</div>
+      <div class="prescription-field"><strong>Patient:</strong> ${escapeHtml(data.patientName)}</div>
+      <div class="prescription-field"><strong>Date:</strong> ${escapeHtml(data.date)}</div>
+      <div class="prescription-field"><strong>Age:</strong> ${escapeHtml(data.age)}</div>
+      <div class="prescription-field"><strong>Gender:</strong> ${escapeHtml(data.gender)}</div>
+      <div class="prescription-field"><strong>Diagnosis:</strong> ${escapeHtml(data.diagnosis)}</div>
+      <div class="prescription-field"><strong>Next Visit:</strong> ${escapeHtml(data.nextVisit)}</div>
+      <div class="prescription-field"><strong>Prescription:</strong> ${escapeHtml(data.prescription)}</div>
+      <div class="prescription-field"><strong>Advice:</strong> ${escapeHtml(data.advice)}</div>
+    </div>
+  `;
+}
+
+function buildReportUrl(filePath) {
+  return new URL(filePath, window.location.origin).toString();
+}
+
+function renderReportsList(containerId, reports = [], allowDelete = false, patientId = "") {
+  const container = document.getElementById(containerId);
+
+  if (!reports.length) {
+    container.innerHTML = `
+      <div class="empty-state-box">
+        <span class="empty-icon">📄</span>
+        <p>No reports uploaded yet.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = reports
+    .map((report) => {
+      const fileUrl = buildReportUrl(report.filePath);
+      return `
+        <div class="report-item">
+          <div class="report-item-meta">
+            <div class="report-item-title">${escapeHtml(report.fileName)}</div>
+            <div class="report-item-details">
+              Type: ${escapeHtml(report.reportType || "Other")} | Uploaded: ${escapeHtml(report.uploadDate || "-")}
+            </div>
+          </div>
+          <div class="report-item-actions">
+            <a class="btn-action btn-edit" href="${escapeHtml(fileUrl)}" target="_blank" rel="noopener">View</a>
+            <a class="btn-action btn-refresh" href="${escapeHtml(fileUrl)}" download="${escapeHtml(report.fileName)}">Download</a>
+            ${
+              allowDelete
+                ? `<button class="btn-action btn-delete" data-action="delete-report" data-patient-id="${patientId}" data-report-id="${report._id}">Delete</button>`
+                : ""
+            }
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function toggleReportUploadState(patientId) {
+  const uploadBtn = document.getElementById("uploadReportBtn");
+  const reportType = document.getElementById("patReportType");
+  const reportFile = document.getElementById("patReportFile");
+  const help = document.getElementById("patientReportHelp");
+  const canUpload = Boolean(patientId);
+
+  uploadBtn.disabled = !canUpload;
+  reportType.disabled = !canUpload;
+  reportFile.disabled = !canUpload;
+  help.textContent = canUpload
+    ? "Uploaded reports appear here and in Patient History."
+    : "Save patient first before uploading reports.";
+}
+
+function syncPatientCache(updatedPatient) {
+  const index = patientsCache.findIndex((patient) => patient._id === updatedPatient._id);
+  if (index !== -1) {
+    patientsCache[index] = updatedPatient;
+  }
+}
+
+async function refreshPatientData(patientId) {
+  const result = await apiRequest(`${API_BASE}/patients/${patientId}`);
+  currentPatientModalData = result.data;
+  syncPatientCache(result.data);
+  renderReportsList("patientReportsList", result.data.reports || [], true, patientId);
+  return result.data;
+}
+
+async function uploadPatientReport() {
+  const patientId = document.getElementById("patId").value;
+  const fileInput = document.getElementById("patReportFile");
+  const file = fileInput.files[0];
+  const reportType = document.getElementById("patReportType").value;
+  const uploadBtn = document.getElementById("uploadReportBtn");
+
+  if (!patientId) return showToast("Save patient first before uploading reports", "error");
+  if (!file) return showToast("Select a PDF, JPG, or PNG report file", "error");
+
+  const formData = new FormData();
+  formData.append("reportFile", file);
+  formData.append("reportType", reportType);
+
+  try {
+    uploadBtn.disabled = true;
+    const response = await fetch(`${API_BASE}/patients/${patientId}/reports`, {
+      method: "POST",
+      body: formData,
+    });
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok || data.success === false) {
+      throw new Error(data.message || "Report upload failed");
+    }
+
+    fileInput.value = "";
+    await refreshPatientData(patientId);
+    showToast("Report uploaded");
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    uploadBtn.disabled = false;
+  }
+}
+
+async function deletePatientReport(patientId, reportId) {
+  if (!confirm("Delete this uploaded report?")) return;
+
+  await apiRequest(`${API_BASE}/patients/${patientId}/reports/${reportId}`, {
+    method: "DELETE",
+  });
+
+  const patient = await refreshPatientData(patientId);
+  if (currentHistoryPatient && currentHistoryPatient._id === patientId) {
+    currentHistoryPatient = {
+      ...currentHistoryPatient,
+      reports: patient.reports || [],
+    };
+    renderReportsList("historyReportsList", currentHistoryPatient.reports || [], true, patientId);
+  }
+  showToast("Report deleted");
+}
+
+function printPrescription() {
+  if (!currentHistoryPatient) return showToast("Open patient history first", "error");
+
+  const printWindow = window.open("", "_blank", "width=900,height=700");
+  if (!printWindow) {
+    return showToast("Allow popups to print the prescription", "error");
+  }
+
+  printWindow.document.open();
+  printWindow.document.write(getPrescriptionHtml(buildPrescriptionData(currentHistoryPatient)));
+  printWindow.document.close();
+  printWindow.focus();
+  setTimeout(() => {
+    printWindow.print();
+  }, 250);
+}
+
+function addPdfTextBlock(doc, label, value, y) {
+  doc.setFont("helvetica", "bold");
+  doc.text(label, 20, y);
+  doc.setFont("helvetica", "normal");
+  const lines = doc.splitTextToSize(String(value || "-"), 125);
+  doc.text(lines, 62, y);
+  return y + Math.max(lines.length * 7, 10);
+}
+
+function downloadPrescriptionPdf() {
+  if (!currentHistoryPatient) return showToast("Open patient history first", "error");
+  if (!window.jspdf?.jsPDF) return showToast("PDF library is not available", "error");
+
+  const data = buildPrescriptionData(currentHistoryPatient);
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  doc.setDrawColor(2, 132, 199);
+  doc.setLineWidth(0.8);
+  doc.line(20, 24, 190, 24);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.text(data.clinicName, 20, 18);
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "normal");
+  doc.text("Professional Patient Prescription", 20, 30);
+
+  let y = 42;
+  doc.setFont("helvetica", "bold");
+  doc.text(`Doctor: ${data.doctorName}`, 20, y);
+  y += 10;
+
+  y = addPdfTextBlock(doc, "Patient Name", data.patientName, y);
+  y = addPdfTextBlock(doc, "Age", data.age, y);
+  y = addPdfTextBlock(doc, "Gender", data.gender, y);
+  y = addPdfTextBlock(doc, "Date", data.date, y);
+  y = addPdfTextBlock(doc, "Diagnosis", data.diagnosis, y);
+  y = addPdfTextBlock(doc, "Prescription", data.prescription, y);
+  y = addPdfTextBlock(doc, "Advice", data.advice, y);
+  y = addPdfTextBlock(doc, "Next Visit", data.nextVisit, y);
+
+  y += 18;
+  doc.line(125, y, 185, y);
+  doc.setFont("helvetica", "normal");
+  doc.text("Doctor Signature", 138, y + 7);
+
+  const safeName = String(data.patientName || "patient").replace(/[^a-z0-9_-]/gi, "_");
+  doc.save(`${safeName}_prescription.pdf`);
 }
 
 function toInputDate(value) {
@@ -110,7 +533,19 @@ function closeSidebar() {
 }
 
 async function apiRequest(url, options = {}) {
-  const response = await fetch(url, options);
+  const requestOptions = { ...options };
+  if (
+    requestOptions.body &&
+    !(requestOptions.body instanceof FormData) &&
+    !(requestOptions.headers && requestOptions.headers["Content-Type"])
+  ) {
+    requestOptions.headers = {
+      ...(requestOptions.headers || {}),
+      "Content-Type": "application/json",
+    };
+  }
+
+  const response = await fetch(url, requestOptions);
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok || data.success === false) {
@@ -136,6 +571,19 @@ function toggleTableEmpty(tableBodyId, emptyId, hasRows) {
   if (tableScroll) tableScroll.style.display = hasRows ? "block" : "none";
 }
 
+async function fetchRevenueStats() {
+  try {
+    const result = await apiRequest(`${API_BASE}/appointments/stats/revenue`);
+    const { todayRevenue, pendingAmount, pendingCount } = result.data;
+    const todayEl = document.getElementById("todayRevenue");
+    const pendingEl = document.getElementById("pendingPayments");
+    if (todayEl) todayEl.textContent = `₹${todayRevenue}`;
+    if (pendingEl) pendingEl.textContent = `${pendingCount} (₹${pendingAmount})`;
+  } catch (_e) {
+    // non-critical — silently ignore
+  }
+}
+
 async function fetchAppointments() {
   if (isLoading) return;
   setLoading(true);
@@ -157,6 +605,7 @@ async function fetchAppointments() {
     } else {
       updateAppointmentStats(appointmentsCache);
     }
+    fetchRevenueStats();
   } catch (error) {
     showToast(error.message, "error");
   } finally {
@@ -195,12 +644,21 @@ function renderAppointmentsTable(appointments) {
 
   appointments.forEach((app) => {
     const row = document.createElement("tr");
+    const payBadgeClass = app.paymentStatus === "Paid" ? "status-confirmed"
+      : app.paymentStatus === "Free" ? "status-completed"
+      : "status-pending";
+    const feeDisplay = app.consultationFee > 0 ? `₹${app.consultationFee}` : "₹0";
+    const methodDisplay = app.paymentMethod ? ` · ${escapeHtml(app.paymentMethod)}` : "";
     row.innerHTML = `
       <td><strong>${escapeHtml(app.patientName)}</strong></td>
       <td>${escapeHtml(app.phone)}</td>
       <td>${escapeHtml(app.date)}<br><small>${escapeHtml(app.timeSlot)}</small></td>
       <td>${escapeHtml(app.doctor)}</td>
       <td>${escapeHtml(app.symptoms || "-")}</td>
+      <td>
+        <strong>${feeDisplay}</strong><br>
+        <span class="status-badge ${payBadgeClass}">${escapeHtml(app.paymentStatus || "Pending")}</span><small>${methodDisplay}</small>
+      </td>
       <td><span class="status-badge ${statusClass(app.status)}">${escapeHtml(app.status)}</span></td>
       <td class="actions-cell">
         ${
@@ -216,6 +674,11 @@ function renderAppointmentsTable(appointments) {
         ${
           app.status !== "Cancelled" && app.status !== "Completed"
             ? `<button class="btn-action btn-cancel" data-action="cancel-appointment" data-id="${app._id}">Cancel</button>`
+            : ""
+        }
+        ${
+          app.paymentStatus !== "Paid" && app.paymentStatus !== "Free" && app.status !== "Cancelled"
+            ? `<button class="btn-action btn-pay" data-action="pay-appointment" data-id="${app._id}">Mark Paid</button>`
             : ""
         }
         <button class="btn-action btn-delete" data-action="delete-appointment" data-id="${app._id}">Delete</button>
@@ -292,6 +755,35 @@ async function deleteAppointment(id) {
   await apiRequest(`${API_BASE}/appointments/${id}`, { method: "DELETE" });
   showToast("Appointment deleted");
   fetchAppointments();
+}
+
+async function markAppointmentPaid(id) {
+  const app = appointmentsCache.find((a) => a._id === id);
+  const fee = prompt(
+    `Enter consultation fee (₹) for ${app ? app.patientName : "patient"}:`,
+    app && app.consultationFee > 0 ? app.consultationFee : "300"
+  );
+  if (fee === null) return; // cancelled
+
+  const parsedFee = Number(fee);
+  if (isNaN(parsedFee) || parsedFee < 0) return showToast("Enter a valid fee amount", "error");
+
+  const method = prompt("Payment method? Enter: Cash, UPI, or Card", "Cash");
+  if (method === null) return;
+  const validMethods = ["Cash", "UPI", "Card"];
+  const chosenMethod = validMethods.find((m) => m.toLowerCase() === method.trim().toLowerCase()) || "Cash";
+
+  await apiRequest(`${API_BASE}/appointments/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      paymentStatus: "Paid",
+      paymentMethod: chosenMethod,
+      consultationFee: parsedFee,
+    }),
+  });
+  showToast(`Payment of ₹${parsedFee} marked as Paid (${chosenMethod})`);
+  fetchAppointments();
+  fetchRevenueStats();
 }
 
 async function fetchMedicine() {
@@ -516,12 +1008,18 @@ function resetPatientForm() {
   document.getElementById("patId").value = "";
   document.getElementById("patLastVisit").value = new Date().toISOString().split("T")[0];
   document.getElementById("patientModalTitle").textContent = "Add Walk-in Patient";
+  document.getElementById("patReportFile").value = "";
+  document.getElementById("patReportType").value = "Lab Report";
+  document.getElementById("patientReportsList").innerHTML = "";
+  currentPatientModalData = null;
+  toggleReportUploadState("");
 }
 
 function openPatientModal(patient = null) {
   resetPatientForm();
   if (patient) {
-    document.getElementById("patientModalTitle").textContent = "Edit Walk-in Patient";
+    document.getElementById("patientModalTitle").textContent =
+      patient.patientType === "Online" ? "Edit Online Patient" : "Edit Walk-in Patient";
     document.getElementById("patId").value = patient._id;
     document.getElementById("patName").value = patient.name;
     document.getElementById("patPhone").value = patient.phone;
@@ -533,6 +1031,9 @@ function openPatientModal(patient = null) {
     document.getElementById("patPrescription").value = patient.prescription || "";
     document.getElementById("patAddress").value = patient.address || "";
     document.getElementById("patNotes").value = patient.notes || "";
+    currentPatientModalData = patient;
+    renderReportsList("patientReportsList", patient.reports || [], true, patient._id);
+    toggleReportUploadState(patient._id);
   }
   openModal("patientModal");
 }
@@ -593,8 +1094,29 @@ async function viewHistory(id) {
   try {
     const result = await apiRequest(`${API_BASE}/patients/${id}`);
     const patient = result.data;
+    let nextVisit = "Not scheduled";
+    try {
+      const appointmentsResult = await apiRequest(
+        `${API_BASE}/appointments/search?phone=${encodeURIComponent(patient.phone)}`
+      );
+      const today = new Date().toISOString().split("T")[0];
+      const upcomingAppointment = (appointmentsResult.data || []).find(
+        (appointment) => appointment.date >= today && appointment.status !== "Cancelled"
+      );
+
+      if (upcomingAppointment) {
+        nextVisit = `${upcomingAppointment.date} | ${upcomingAppointment.timeSlot}`;
+      }
+    } catch (_error) {
+      nextVisit = "Not scheduled";
+    }
+
+    patient.nextVisit = nextVisit;
+    currentHistoryPatient = patient;
     const historyContent = document.getElementById("historyContent");
     document.getElementById("historyModalTitle").textContent = `${patient.name} — Visit History`;
+    renderPrescriptionSummary(patient);
+    renderReportsList("historyReportsList", patient.reports || [], true, patient._id);
 
     // Store patient info for follow-up creation
     window.currentPatient = {
@@ -604,10 +1126,12 @@ async function viewHistory(id) {
       doctor: patient.doctor
     };
 
-    if (!patient.history || !patient.history.length) {
+    const historyEntries = getDisplayHistoryEntries(patient);
+
+    if (!historyEntries.length) {
       historyContent.innerHTML = `<div class="empty-state-box"><span class="empty-icon">📋</span><p>No visit history recorded yet.</p></div>`;
     } else {
-      historyContent.innerHTML = patient.history
+      historyContent.innerHTML = historyEntries
         .map(
           (entry) => `
           <div class="history-item">
@@ -838,9 +1362,12 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("refreshPatients").addEventListener("click", fetchPatients);
   document.getElementById("refreshAnalytics").addEventListener("click", fetchAnalytics);
   document.getElementById("refreshAvailability").addEventListener("click", fetchAvailability);
+  document.getElementById("downloadPrescriptionBtn").addEventListener("click", downloadPrescriptionPdf);
+  document.getElementById("printPrescriptionBtn").addEventListener("click", printPrescription);
 
   document.getElementById("openMedicineModal").addEventListener("click", () => openMedicineModal());
   document.getElementById("openPatientModal").addEventListener("click", () => openPatientModal());
+  document.getElementById("uploadReportBtn").addEventListener("click", uploadPatientReport);
 
   document.getElementById("medicineForm").addEventListener("submit", saveMedicine);
   document.getElementById("patientForm").addEventListener("submit", savePatient);
@@ -891,8 +1418,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (action === "complete-appointment") await updateAppointmentStatus(id, "Completed");
       if (action === "cancel-appointment") await updateAppointmentStatus(id, "Cancelled");
       if (action === "delete-appointment") await deleteAppointment(id);
+      if (action === "pay-appointment") await markAppointmentPaid(id);
       if (action === "delete-medicine") await deleteMedicine(id);
       if (action === "delete-patient") await deletePatient(id);
+      if (action === "delete-report") {
+        await deletePatientReport(button.dataset.patientId, button.dataset.reportId);
+      }
       if (action === "view-history") await viewHistory(id);
 
       if (action === "edit-medicine") {

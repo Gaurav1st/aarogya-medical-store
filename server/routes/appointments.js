@@ -108,7 +108,7 @@ router.post("/", async (req, res) => {
   }
 });
 
-// UPDATE Appointment Status
+// UPDATE Appointment (status + payment fields)
 router.put("/:id", async (req, res) => {
   try {
     const update = {};
@@ -122,6 +122,30 @@ router.put("/:id", async (req, res) => {
         });
       }
       update.status = req.body.status;
+    }
+
+    if (req.body.paymentStatus !== undefined) {
+      const allowed = ["Pending", "Paid", "Free"];
+      if (!allowed.includes(req.body.paymentStatus)) {
+        return res.status(400).json({ success: false, message: "Invalid payment status" });
+      }
+      update.paymentStatus = req.body.paymentStatus;
+    }
+
+    if (req.body.paymentMethod !== undefined) {
+      const allowed = ["Cash", "UPI", "Card", ""];
+      if (!allowed.includes(req.body.paymentMethod)) {
+        return res.status(400).json({ success: false, message: "Invalid payment method" });
+      }
+      update.paymentMethod = req.body.paymentMethod;
+    }
+
+    if (req.body.consultationFee !== undefined) {
+      const fee = Number(req.body.consultationFee);
+      if (isNaN(fee) || fee < 0) {
+        return res.status(400).json({ success: false, message: "Invalid consultation fee" });
+      }
+      update.consultationFee = fee;
     }
 
     if (!Object.keys(update).length) {
@@ -145,8 +169,35 @@ router.put("/:id", async (req, res) => {
 
     res.json({
       success: true,
-      message: "Status Updated Successfully",
+      message: "Updated Successfully",
       data: appointment,
+    });
+  } catch (error) {
+    handleError(res, error);
+  }
+});
+
+// GET Revenue Stats
+router.get("/stats/revenue", async (req, res) => {
+  try {
+    const today = new Date().toISOString().split("T")[0];
+    const allAppointments = await Appointment.find({});
+
+    const todayRevenue = allAppointments
+      .filter((a) => a.date === today && a.paymentStatus === "Paid")
+      .reduce((sum, a) => sum + (a.consultationFee || 0), 0);
+
+    const pendingAmount = allAppointments
+      .filter((a) => a.paymentStatus === "Pending" && a.status !== "Cancelled")
+      .reduce((sum, a) => sum + (a.consultationFee || 0), 0);
+
+    const pendingCount = allAppointments.filter(
+      (a) => a.paymentStatus === "Pending" && a.status !== "Cancelled"
+    ).length;
+
+    res.json({
+      success: true,
+      data: { todayRevenue, pendingAmount, pendingCount },
     });
   } catch (error) {
     handleError(res, error);

@@ -327,6 +327,7 @@ td small {
 .btn-edit { background: #0284c7; color: #fff; }
 .btn-history { background: #6366f1; color: #fff; }
 .btn-delete { background: #ef4444; color: #fff; }
+.btn-pay { background: #16a34a; color: #fff; }
 
 .btn-confirm:hover { background: #059669; }
 .btn-complete:hover { background: #075985; }
@@ -334,6 +335,7 @@ td small {
 .btn-edit:hover { background: #0369a1; }
 .btn-history:hover { background: #4f46e5; }
 .btn-delete:hover { background: #dc2626; }
+.btn-pay:hover { background: #15803d; }
 
 .btn-action:disabled,
 .btn-refresh:disabled,
@@ -487,8 +489,61 @@ td small {
     margin-top: 8px;
 }
 
+.reports-section {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.reports-section-header h4,
+.history-reports-section h4 {
+    margin-bottom: 4px;
+}
+
+.reports-actions,
+.history-toolbar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.field-help {
+    font-size: 0.82rem;
+    color: #64748b;
+    margin-bottom: 12px;
+}
+
+.modal-body {
+    padding: 16px 24px 24px;
+}
+
 .history-content {
     padding: 0 24px 24px;
+}
+
+.prescription-summary {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+}
+
+.prescription-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+}
+
+.prescription-field {
+    font-size: 0.88rem;
+    color: #334155;
+}
+
+.prescription-field strong {
+    display: inline-block;
+    margin-right: 6px;
 }
 
 .history-item {
@@ -507,6 +562,47 @@ td small {
 .history-meta {
     font-size: 0.85rem;
     color: #64748b;
+}
+
+.reports-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.report-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: flex-start;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: #f8fafc;
+}
+
+.report-item-meta {
+    flex: 1;
+    min-width: 0;
+}
+
+.report-item-title {
+    font-weight: 600;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+.report-item-details {
+    margin-top: 4px;
+    font-size: 0.82rem;
+    color: #64748b;
+}
+
+.report-item-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-end;
 }
 
 .toast {
@@ -583,16 +679,34 @@ td small {
     }
 
     .header-actions,
-    .modal-actions {
+    .modal-actions,
+    .reports-actions,
+    .history-toolbar {
         width: 100%;
         flex-direction: column;
         align-items: stretch;
     }
 
     .header-actions > *,
-    .modal-actions > * {
+    .modal-actions > *,
+    .reports-actions > *,
+    .history-toolbar > * {
         width: 100%;
     }
+
+    .prescription-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .report-item {
+        flex-direction: column;
+    }
+
+    .report-item-actions {
+        width: 100%;
+        justify-content: stretch;
+    }
+
 
     .tab-group {
         width: 100%;
