@@ -58,6 +58,11 @@
                         <input type="tel" id="phone" name="phone" placeholder="9876543210" pattern="[0-9]{10}" required>
                     </div>
 
+                    <div class="input-group">
+                        <label for="email">Email Address (for OTP verification) *</label>
+                        <input type="email" id="email" name="email" placeholder="yourname@gmail.com" required>
+                    </div>
+
                     <div class="row-2">
                         <div class="input-group">
                             <label for="date">Preferred Date *</label>
@@ -91,6 +96,21 @@
                     <button type="submit" class="btn-primary" id="submitBtn">Confirm Appointment</button>
                     <div id="formFeedback" class="feedback-msg"></div>
                 </form>
+
+                <!-- OTP Verification Panel (shown after form submit) -->
+                <div class="otp-panel" id="otpPanel">
+                    <p>We sent a 6-digit OTP to <span class="otp-email-hint" id="otpEmailHint"></span>.<br>Enter it below to confirm your appointment.</p>
+                    <div class="otp-input-row">
+                        <input type="text" id="otpInput" maxlength="6" placeholder="_ _ _ _ _ _" autocomplete="one-time-code" inputmode="numeric">
+                    </div>
+                    <button class="btn-verify-otp" id="verifyOtpBtn">Verify OTP &amp; Book Appointment</button>
+                    <div class="otp-error" id="otpError" style="display:none;"></div>
+                    <div class="otp-success" id="otpSuccess" style="display:none;"></div>
+                    <div class="otp-resend-row">
+                        <span id="otpTimerText">Resend OTP in <strong id="otpCountdown">60</strong>s</span>
+                        <button class="btn-resend-otp" id="resendOtpBtn" disabled>Resend OTP</button>
+                    </div>
+                </div>
             </div>
         </div>
     </section>

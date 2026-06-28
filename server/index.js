@@ -11,6 +11,7 @@ const medicineRoutes = require("./routes/medicines");
 const patientRoutes = require("./routes/patients");
 const doctorAvailabilityRoutes = require("./routes/doctorAvailability");
 const queueRoutes = require("./routes/queue");
+const otpRoutes   = require("./routes/otp");
 
 const app = express();
 
@@ -29,6 +30,7 @@ app.use("/api/medicines", medicineRoutes);
 app.use("/api/patients", patientRoutes);
 app.use("/api/doctor-availability", doctorAvailabilityRoutes);
 app.use("/api/queue", queueRoutes);
+app.use("/api/otp",   otpRoutes);
 
 app.get("/", (req, res) => {
   res.status(200).json({
