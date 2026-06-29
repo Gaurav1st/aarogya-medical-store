@@ -186,6 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             otpEmailHint.textContent = email;
             otpPanel.classList.add('show');
+            otpPanel.style.display = 'block';
             otpInput.focus();
         }
     });
