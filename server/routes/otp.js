@@ -10,19 +10,29 @@ const OTP_EXPIRY_MS    = 5 * 60 * 1000;  // 5 minutes
 const RESEND_COOLDOWN  = 60 * 1000;       // 60 seconds
 const MAX_ATTEMPTS     = 5;
 
-// ─── Nodemailer transporter ───────────────────────────────────────────────────
+// ─── Nodemailer transporter (created once, reused) ───────────────────────────
+let _transporter = null;
+
 function createTransporter() {
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS ||
       process.env.EMAIL_USER === "your_gmail@gmail.com") {
-    return null; // not configured yet
+    return null;
   }
-  return nodemailer.createTransport({
-    service: "gmail",
+  if (_transporter) return _transporter;
+  _transporter = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASS,
     },
+    pool: true,
+    maxConnections: 3,
+    socketTimeout: 15000,
+    connectionTimeout: 15000,
   });
+  return _transporter;
 }
 
 function generateOtp() {
@@ -168,3 +178,14 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 module.exports = router;
+
+// ─── Verify transporter on startup ───────────────────────────────────────────
+setTimeout(() => {
+  const t = createTransporter();
+  if (t) {
+    t.verify((err) => {
+      if (err) console.error("[OTP] Gmail SMTP verify failed:", err.message);
+      else console.log("[OTP] Gmail SMTP ready ✅");
+    });
+  }
+}, 2000);
