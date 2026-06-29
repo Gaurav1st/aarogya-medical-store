@@ -241,14 +241,16 @@ background: linear-gradient(135deg, #ffffff, #dfe9f3);
 
 /* ── OTP Verification Panel ─────────────────────────────────────────── */
 .otp-panel {
-    display: none;
+    display: none !important;
     margin-top: 1rem;
     padding: 1.25rem;
     background: #f0f9ff;
     border: 1px solid #bae6fd;
     border-radius: 10px;
 }
-.otp-panel.show { display: block; }
+.otp-panel.show { 
+    display: block !important; 
+}
 .otp-panel p {
     font-size: 0.875rem;
     color: #0369a1;
