@@ -1,8 +1,45 @@
 const express = require("express");
 const router = express.Router();
+const fs = require("fs");
+const path = require("path");
+const multer = require("multer");
 
 const Patient = require("../models/Patient");
 const handleError = require("../config/errors");
+
+const REPORTS_DIR = path.join(__dirname, "..", "uploads", "reports");
+const ALLOWED_REPORT_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+]);
+
+fs.mkdirSync(REPORTS_DIR, { recursive: true });
+
+function sanitizeFileName(fileName) {
+  return fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+}
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, REPORTS_DIR);
+  },
+  filename: (_req, file, cb) => {
+    const uniquePrefix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    cb(null, `${uniquePrefix}-${sanitizeFileName(file.originalname)}`);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (!ALLOWED_REPORT_TYPES.has(file.mimetype)) {
+      return cb(new Error("Only PDF, JPG, and PNG files are allowed"));
+    }
+    cb(null, true);
+  },
+});
 
 function buildPatientFilter(query) {
   const filter = {};
@@ -34,12 +71,37 @@ function buildWalkInPayload(body) {
     gender: body.gender || "Male",
     address: body.address?.trim() || "",
     disease: body.disease?.trim() || "",
+    prescription: body.prescription?.trim() || "",
     doctor: body.doctor?.trim() || "",
     lastVisit: body.lastVisit || new Date().toISOString().split("T")[0],
     patientType: "Walk-in",
     notes: body.notes?.trim() || "",
-    history: body.history || [],
+    history: buildHistoryArray(body.history),
   };
+}
+
+function buildHistoryEntry(entry = {}) {
+  return {
+    date: entry.date || "",
+    doctor: entry.doctor || "",
+    symptoms: entry.symptoms || "",
+    prescription: entry.prescription || "",
+    notes: entry.notes || "",
+  };
+}
+
+function buildHistoryArray(history) {
+  if (!Array.isArray(history)) {
+    return [];
+  }
+
+  return history.map((entry) => buildHistoryEntry(entry));
+}
+
+function removeFileIfExists(filePath) {
+  if (filePath && fs.existsSync(filePath)) {
+    fs.unlinkSync(filePath);
+  }
 }
 
 function validatePatientPayload(payload) {
@@ -168,6 +230,7 @@ router.put("/:id", async (req, res) => {
       gender: req.body.gender ?? existing.gender,
       address: req.body.address?.trim() ?? existing.address,
       disease: req.body.disease?.trim() ?? existing.disease,
+      prescription: req.body.prescription?.trim() ?? existing.prescription,
       doctor: req.body.doctor?.trim() ?? existing.doctor,
       lastVisit: req.body.lastVisit ?? existing.lastVisit,
       notes: req.body.notes?.trim() ?? existing.notes,
@@ -177,6 +240,17 @@ router.put("/:id", async (req, res) => {
       update.patientType = "Walk-in";
     } else if (req.body.patientType) {
       update.patientType = req.body.patientType;
+    }
+
+    if (req.body.history?.$push && typeof req.body.history.$push === "object") {
+      update.$push = {
+        history: {
+          $each: [buildHistoryEntry(req.body.history.$push)],
+          $position: 0,
+        },
+      };
+    } else if (Array.isArray(req.body.history)) {
+      update.history = buildHistoryArray(req.body.history);
     }
 
     const patient = await Patient.findByIdAndUpdate(req.params.id, update, {
@@ -194,10 +268,62 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-// DELETE PATIENT
-router.delete("/:id", async (req, res) => {
+// UPLOAD PATIENT REPORT
+router.post("/:id/reports", (req, res) => {
+  upload.single("reportFile")(req, res, async (error) => {
+    if (error) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Report file is required",
+      });
+    }
+
+    try {
+      const patient = await Patient.findById(req.params.id);
+
+      if (!patient) {
+        removeFileIfExists(req.file.path);
+        return res.status(404).json({
+          success: false,
+          message: "Patient Not Found",
+        });
+      }
+
+      const report = {
+        fileName: req.file.originalname,
+        storedFileName: req.file.filename,
+        filePath: `/uploads/reports/${req.file.filename}`,
+        reportType: req.body.reportType?.trim() || "Other",
+        mimeType: req.file.mimetype,
+        uploadDate: new Date().toISOString().split("T")[0],
+      };
+
+      patient.reports.unshift(report);
+      await patient.save();
+
+      res.status(201).json({
+        success: true,
+        message: "Report uploaded successfully",
+        data: patient.reports[0],
+      });
+    } catch (uploadError) {
+      removeFileIfExists(req.file.path);
+      handleError(res, uploadError);
+    }
+  });
+});
+
+// DELETE PATIENT REPORT
+router.delete("/:id/reports/:reportId", async (req, res) => {
   try {
-    const patient = await Patient.findByIdAndDelete(req.params.id);
+    const patient = await Patient.findById(req.params.id);
 
     if (!patient) {
       return res.status(404).json({
@@ -205,6 +331,46 @@ router.delete("/:id", async (req, res) => {
         message: "Patient Not Found",
       });
     }
+
+    const report = patient.reports.id(req.params.reportId);
+
+    if (!report) {
+      return res.status(404).json({
+        success: false,
+        message: "Report Not Found",
+      });
+    }
+
+    removeFileIfExists(path.join(REPORTS_DIR, report.storedFileName));
+    report.deleteOne();
+    await patient.save();
+
+    res.json({
+      success: true,
+      message: "Report deleted successfully",
+    });
+  } catch (error) {
+    handleError(res, error);
+  }
+});
+
+// DELETE PATIENT
+router.delete("/:id", async (req, res) => {
+  try {
+    const patient = await Patient.findById(req.params.id);
+
+    if (!patient) {
+      return res.status(404).json({
+        success: false,
+        message: "Patient Not Found",
+      });
+    }
+
+    patient.reports.forEach((report) => {
+      removeFileIfExists(path.join(REPORTS_DIR, report.storedFileName));
+    });
+
+    await patient.deleteOne();
 
     res.json({
       success: true,

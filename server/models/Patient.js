@@ -11,6 +11,43 @@ const historyEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const reportSchema = new mongoose.Schema(
+  {
+    fileName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    storedFileName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    filePath: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    reportType: {
+      type: String,
+      default: "Other",
+      trim: true,
+    },
+    mimeType: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    uploadDate: {
+      type: String,
+      default: () => new Date().toISOString().split("T")[0],
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
 const PatientSchema = new mongoose.Schema(
   {
     name: {
@@ -75,6 +112,11 @@ const PatientSchema = new mongoose.Schema(
 
     history: {
       type: [historyEntrySchema],
+      default: [],
+    },
+
+    reports: {
+      type: [reportSchema],
       default: [],
     },
   },
