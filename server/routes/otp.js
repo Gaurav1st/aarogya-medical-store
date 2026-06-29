@@ -1,36 +1,28 @@
-const express = require("express");
-const router = express.Router();
+const express  = require("express");
+const router   = express.Router();
 const nodemailer = require("nodemailer");
 
 // ─── In-memory OTP store ──────────────────────────────────────────────────────
-// Key: email  Value: { otp, expiresAt, attempts, lastSentAt }
 const otpStore = new Map();
 
-const OTP_EXPIRY_MS    = 5 * 60 * 1000;  // 5 minutes
-const RESEND_COOLDOWN  = 60 * 1000;       // 60 seconds
-const MAX_ATTEMPTS     = 5;
+const OTP_EXPIRY_MS   = 5 * 60 * 1000;  // 5 minutes
+const RESEND_COOLDOWN = 60 * 1000;       // 60 seconds
+const MAX_ATTEMPTS    = 5;
 
-// ─── Nodemailer transporter (created once, reused) ───────────────────────────
+// ─── Brevo SMTP transporter (created once, reused) ───────────────────────────
 let _transporter = null;
 
-function createTransporter() {
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS ||
-      process.env.EMAIL_USER === "your_gmail@gmail.com") {
-    return null;
-  }
+function getTransporter() {
+  if (!process.env.BREVO_SMTP_USER || !process.env.BREVO_SMTP_PASS) return null;
   if (_transporter) return _transporter;
   _transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
+    host:   "smtp-relay.brevo.com",
+    port:   587,
+    secure: false,
     auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
+      user: process.env.BREVO_SMTP_USER,
+      pass: process.env.BREVO_SMTP_PASS,
     },
-    pool: true,
-    maxConnections: 3,
-    socketTimeout: 15000,
-    connectionTimeout: 15000,
   });
   return _transporter;
 }
@@ -54,7 +46,7 @@ router.post("/send", async (req, res) => {
   const emailKey = email.toLowerCase();
   const existing = otpStore.get(emailKey);
 
-  // Resend cooldown check
+  // 60s resend cooldown
   if (existing && !isExpired(existing)) {
     const secondsSinceLast = (Date.now() - existing.lastSentAt) / 1000;
     if (secondsSinceLast < 60) {
@@ -75,25 +67,19 @@ router.post("/send", async (req, res) => {
     lastSentAt: Date.now(),
   });
 
-  // Always log to console for testing
   console.log(`[OTP] ${email} → ${otp}`);
 
-  const transporter = createTransporter();
+  const transporter = getTransporter();
 
   if (!transporter) {
-    // Email not configured — OTP shown only in server console
-    console.warn("[OTP] EMAIL credentials not set. OTP logged above. Configure EMAIL_USER and EMAIL_PASS in .env to send real emails.");
-    return res.json({
-      success: true,
-      message: "OTP generated (email not configured — check server console for OTP)",
-      devMode: true,
-    });
+    console.warn("[OTP] Brevo credentials not set. OTP logged to console only.");
+    return res.json({ success: true, message: "OTP generated (dev mode — check server console)", devMode: true });
   }
 
   try {
     await transporter.sendMail({
-      from: `"Aarogya Medical Store" <${process.env.EMAIL_USER}>`,
-      to: email,
+      from:    `"Aarogya Medical Store" <${process.env.BREVO_FROM_EMAIL}>`,
+      to:      email,
       subject: "Your OTP for Appointment Booking — Aarogya Medical Store",
       html: `
         <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
@@ -113,12 +99,9 @@ router.post("/send", async (req, res) => {
     });
 
     res.json({ success: true, message: `OTP sent to ${email}` });
-  } catch (error) {
-    console.error("[OTP] Email send error:", error.message);
-    res.status(500).json({
-      success: false,
-      message: "Failed to send OTP email. Check server EMAIL configuration.",
-    });
+  } catch (err) {
+    console.error("[OTP] Send error:", err.message);
+    res.status(500).json({ success: false, message: "Failed to send OTP email. Please try again." });
   }
 });
 
@@ -131,10 +114,10 @@ router.post("/verify", (req, res) => {
   }
 
   const emailKey = email.toLowerCase();
-  const record = otpStore.get(emailKey);
+  const record   = otpStore.get(emailKey);
 
   if (!record) {
-    return res.status(400).json({ success: false, message: "No OTP found for this email. Please request a new OTP." });
+    return res.status(400).json({ success: false, message: "No OTP found. Please request a new OTP." });
   }
 
   if (isExpired(record)) {
@@ -158,10 +141,8 @@ router.post("/verify", (req, res) => {
     });
   }
 
-  // OTP correct — delete it immediately (one-time use)
   otpStore.delete(emailKey);
 
-  // Issue a short-lived verified token (simple signed string — no JWT needed)
   const verifiedToken = Buffer.from(
     JSON.stringify({ email: emailKey, ts: Date.now(), v: 1 })
   ).toString("base64");
@@ -178,14 +159,3 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 module.exports = router;
-
-// ─── Verify transporter on startup ───────────────────────────────────────────
-setTimeout(() => {
-  const t = createTransporter();
-  if (t) {
-    t.verify((err) => {
-      if (err) console.error("[OTP] Gmail SMTP verify failed:", err.message);
-      else console.log("[OTP] Gmail SMTP ready ✅");
-    });
-  }
-}, 2000);
