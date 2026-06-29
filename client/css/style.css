@@ -234,9 +234,8 @@ background: linear-gradient(135deg, #ffffff, #dfe9f3);
     .nav-links {
     
         display: flex;
-        flex-direction: row;
-        justify-content: space-between
-    }
+        flex-direction: column;
+        flex-wrap: wrap;
 }
 
 /* ── OTP Verification Panel ─────────────────────────────────────────── */
